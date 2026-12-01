@@ -828,7 +828,7 @@ function fixC(c){c.pts=c.pts||{market:0,station:0};c.vouchers=c.vouchers||[];c.l
   const onOrders=q=>{S.orders=q.docs.map(d=>d.data()).sort((a,b)=>b.t-a.t);S.orders.forEach(o=>synced['orders/'+o.id]=J(o));softRender()};
   if(isAnyStaff()){
    unsub.push(db.collection('customers').onSnapshot(q=>{const n={};q.forEach(d=>{n[d.id]=fixC(d.data());synced['customers/'+d.id]=J(n[d.id])});S.customers=n;softRender()},e=>console.warn(e)));
-   unsub.push(db.collection('orders').orderBy('t','desc').limit(1500).onSnapshot(onOrders,e=>console.warn(e)));
+   unsub.push(db.collection('orders').where('t','>',Date.now()-45*864e5).orderBy('t','desc').limit(1500).onSnapshot(onOrders,e=>console.warn(e)));
   }else{
    unsub.push(db.doc('customers/'+S.me).onSnapshot(d=>{if(d.exists){S.customers[S.me]=fixC(d.data());synced['customers/'+S.me]=J(S.customers[S.me])}softRender()},e=>console.warn(e)));
    unsub.push(db.collection('orders').where('phone','==',S.me).onSnapshot(onOrders,e=>console.warn(e)));
