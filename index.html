@@ -200,20 +200,20 @@ const DEPTS=[
 const DMAP={};DEPTS.forEach(d=>d[3].split(',').forEach(c=>DMAP[c]=d[0]));
 const deptOf=c=>DMAP[String(c||'').toLowerCase().trim()]||'other';
 const dInfo=id=>{const d=DEPTS.find(x=>x[0]===id);return d?{en:d[1],ar:d[2],ic:svg(d[4])}:{en:'More',ar:'منتجات أخرى',ic:svg('<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>')}};
-const ST={new:['New','جديد'],confirmed:['Confirmed','مؤكد'],preparing:['Preparing','قيد التحضير'],out:['On the way','بالطريق إليك'],ready:['Ready for pickup','جاهز للاستلام'],done:['Done','تم'],cancelled:['Cancelled','ملغى']};
+const ST={new:['New','جديد'],confirmed:['Confirmed','مؤكد'],preparing:['Preparing','قيد التحضير'],out:['On the way','بالطريق إليك'],ready:['Ready for pickup','جاهز للاستلام'],done:['Done','تم'],cancelled:['Cancelled','ملغى'],noshow:['Did not come','لم يحضر']};
 const VT={free_delivery:'Free delivery',amount:'Amount off ($)',percent:'Percent off (%)',gift:'Free item / service'};
 const flow=o=>o.appt?['new','confirmed','done']:o.mode==='pickup'&&o.kind==='market'?['new','preparing','ready','done']:['new','preparing','out','done'];
 
 const DEF=()=>({
- settings:{theme:'gold',themeV:2,stationRate:89700,staffNums:['96181090727','96171167648'],orderStaffNums:['9613801884'],staffPin:'0000',peopleV:2,people:{'96181090727':'Ashraf','96171167648':'Hassan','96181673598':'Nadim','9613801884':'Aida'},fullDays:35,halfDays:60,staff:['Issam'],remind:'مرحبا {name}،\nنودّ تذكيركم بأن المبلغ المستحق على حسابكم لدى Issam Station / I Market هو {due} حتى تاريخ {date}.\nنرجو التكرّم بتسديده. شكراً لتعاملكم معنا.',wa:'96170681780',owners:['96170681780','96181673598'],pin:'1234',rate:89500,freeOver:0,minOrder:5,hideOut:true,marketRate:1,
+ settings:{theme:'gold',themeV:2,marketPer:1.11,noShowPts:10,msgV:2,stationRate:89700,staffNums:['96181090727','96171167648'],orderStaffNums:['9613801884'],staffPin:'0000',peopleV:2,people:{'96181090727':'Ashraf','96171167648':'Hassan','96181673598':'Nadim','9613801884':'Aida'},fullDays:35,halfDays:60,staff:['Issam'],remind:'Issam Station – Payment reminder\nDear {name},\nThis is a friendly reminder that the outstanding balance on your account is {due} as of {date}.\nWe would appreciate your settlement at your earliest convenience.\n\nعزيزنا {name}،\nنودّ تذكيركم بأن الرصيد المستحق على حسابكم هو {due} بتاريخ {date}.\nنرجو التكرّم بتسديده في أقرب وقت ممكن.\n\nThank you | شكراً لتعاملكم معنا',wa:'96170681780',owners:['96170681780','96181673598'],pin:'1234',rate:89500,freeOver:0,minOrder:5,hideOut:true,marketRate:1,
   shop:{lat:33.70833,lng:35.6775},perKm:50000,minFee:200000,factor:1.3,maxKm:25,barrelL:200,
   zones:[{en:'Barouk',ar:'الباروك',fee:200000},{en:'Batloun',ar:'بتلون',fee:250000},{en:'Kfarnabrakh',ar:'كفرنبرخ',fee:300000},{en:'Ain Zhalta',ar:'عين زحلتا',fee:300000}],
   open:'08:00',close:'18:00',closed:[0],ahead:14,
   services:[
    {id:'benzin',en:'Benzine',ar:'بنزين',rate:1,unit:'$',lprice:1.05,mode:'none',slot:30,cap:1},
    {id:'mazout',en:'Mazout to your home',ar:'مازوت للمنزل',rate:0.5,unit:'$',lprice:0.95,mode:'order',slot:30,cap:1},
-   {id:'oil',en:'Oil change',ar:'تغيير زيت',rate:3,unit:'$',lprice:0,mode:'appt',slot:30,cap:1},
-   {id:'carwash',en:'Car wash',ar:'غسيل سيارات',rate:2,unit:'$',lprice:0,mode:'appt',slot:30,cap:2}],
+   {id:'oil',en:'Oil change',ar:'تغيير زيت',rate:3,unit:'$',lprice:0,mode:'appt',slot:30,cap:1,types:[{en:'Car',ar:'سيارة',min:30}]},
+   {id:'carwash',en:'Car wash',ar:'غسيل سيارات',rate:2,unit:'$',lprice:0,mode:'appt',slot:30,cap:2,types:[{en:'Car',ar:'سيارة',min:30},{en:'Bus',ar:'باص',min:40}]}],
   vouchers:[
    {id:'v1',en:'Free delivery',ar:'توصيل مجاني',type:'free_delivery',value:0,cost:60,wallet:'market',on:true},
    {id:'v2',en:'$20 voucher',ar:'قسيمة بقيمة 20$',type:'amount',value:20,cost:450,wallet:'market',on:true},
@@ -235,14 +235,15 @@ function save(){saveLocal();if(!db||!S.me||!auth||!auth.currentUser)return;
  if(isOwner()){w('config/main',S.settings);w('config/catalog',{items:S.products,at:S.lastImport||0})}
  const staff=isAnyStaff();
  Object.entries(S.customers).forEach(([k,c])=>{if(staff||k===S.me)w('customers/'+k,c)});
- S.orders.forEach(o=>{if(staff||o.phone===S.me)w('orders/'+o.id,o)})}
+ S.orders.forEach(o=>{if(staff||o.phone===S.me){w('orders/'+o.id,o);if(o.appt&&(staff||o.status==='new'))w('busy/'+o.id,{svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur||0,st:o.status})}})}
 let deferred=false;
 function softRender(){if(U.dirty){deferred=true;return}render()}
 const AR=()=>S.lang==='ar';const tx=(en,ar)=>AR()?ar:en;
 function cust(phone,name){phone=normPhone(phone);let c=S.customers[phone];if(!c)c=S.customers[phone]={phone,name:name||'',pts:{market:0,station:0},due:0,lastPay:null,vouchers:[],since:Date.now()};if(name&&!c.name)c.name=name;return c}
 const svcOf=id=>S.settings.services.find(s=>s.id===id);
 const sName=s=>s?tx(s.en,s.ar||s.en):'';
-function ptsFor(o){if(o.kind==='market')return Math.floor(Math.max(0,o.sub-o.disc)*S.settings.marketRate);const s=svcOf(o.svc);if(!s)return 0;let base=o.total;if(s.unit==='L')base=o.liters||(s.lprice?o.total/s.lprice:0);if(s.unit==='B')base=o.barrels||((o.liters||0)/S.settings.barrelL);return Math.floor(base*s.rate)}
+const mktPts=a=>Math.floor(Math.max(0,a)/(S.settings.marketPer||1)+1e-9);
+function ptsFor(o){if(o.kind==='market')return mktPts(o.sub-o.disc);const s=svcOf(o.svc);if(!s)return 0;let base=o.total;if(s.unit==='L')base=o.liters||(s.lprice?o.total/s.lprice:0);if(s.unit==='B')base=o.barrels||((o.liters||0)/S.settings.barrelL);return Math.floor(base*s.rate)}
 function award(o){if(o.pointsAwarded)return;const c=cust(o.phone,o.name);const p=ptsFor(o);c.pts[o.kind==='market'?'market':'station']+=p;o.ptsEarned=p;o.pointsAwarded=true}
 /* debts ledger: every debt and payment with its date */
 const ACN={station:['Station','المحطة'],market:['I Market','I Market']};
@@ -258,7 +259,7 @@ const toUSD=(v,cur,a)=>cur==='LBP'?r2(v/rateOf(a)):r2(v);
 const origTx=e=>e.cur==='LBP'?`${lbp(e.orig)} (= ${money(e.amt)})`:money(e.amt);
 const origShort=e=>e.cur==='LBP'?lbp(e.orig):money(e.amt);
 const pfac=days=>days<=S.settings.fullDays?1:days<=S.settings.halfDays?0.5:0;
-function ptsAmt(k,amt){const st=S.settings;if(k==='market'||!k)return Math.floor(amt*st.marketRate);const s=svcOf(k);if(!s)return 0;let base=amt;if(s.unit==='L')base=s.lprice?amt/s.lprice:0;if(s.unit==='B')base=s.lprice?amt/(s.lprice*st.barrelL):0;return Math.floor(base*s.rate)}
+function ptsAmt(k,amt){const st=S.settings;if(k==='market'||!k)return mktPts(amt);const s=svcOf(k);if(!s)return 0;let base=amt;if(s.unit==='L')base=s.lprice?amt/s.lprice:0;if(s.unit==='B')base=s.lprice?amt/(s.lprice*st.barrelL):0;return Math.floor(base*s.rate)}
 function led(c,type,amt,note,x={}){c.ledger=c.ledger||[];const ac=x.acct||(x.wallet==='market'?'market':'station'),cur=x.cur==='LBP'?'LBP':'USD';const e={id:uid(),t:x.t||Date.now(),type,amt:toUSD(amt,cur,ac),cur,orig:amt,note:note||'',staff:x.staff||'',ref:x.ref||'',acct:ac,by:x.by||S.me||''};if(cur==='LBP')e.rate=rateOf(ac);
  if(x.liters)e.liters=x.liters;if(x.lprice)e.lprice=x.lprice;if(x.fuel)e.fuel=x.fuel;if(x.driver)e.driver=x.driver;
  if(type==='debt'&&x.pts){e.pts=x.pts;e.wallet=x.wallet||e.acct;e.paid=0;e.ptsAcc=0;e.ptsGiven=0}
@@ -268,13 +269,19 @@ function led(c,type,amt,note,x={}){c.ledger=c.ledger||[];const ac=x.acct||(x.wal
 function pendingPts(c){const now=Date.now();return (c.ledger||[]).filter(d=>d.type==='debt'&&d.pts&&(d.paid||0)<d.amt-0.001&&pfac((now-d.t)/864e5)>0).reduce((a,d)=>a+Math.floor(d.pts*(1-(d.paid||0)/d.amt)*pfac((now-d.t)/864e5)),0)}
 const fdt=t=>new Date(t).toLocaleDateString('en-GB');
 const fuelTx=e=>e.liters?` ${e.liters} ليتر${e.lprice?' × '+money(e.lprice):''}`:'';
-function ledMsg(c,e){const an=e.acct==='market'?'I Market':'المحطة';return e.type==='debt'?`مرحبا ${c.name}،\nتم تسجيل دين على حساب ${an}: ${e.note||'مشتريات'}${fuelTx(e)} بقيمة ${origShort(e)} بتاريخ ${fdt(e.t)}.${e.driver?`\nالسائق: ${e.driver}`:''}\nالمبلغ المستحق على حساب ${an}: ${money(dueOf(c,e.acct))} (دولار فريش)\nIssam Station / I Market`:`مرحبا ${c.name}،\nشكراً، استلمنا دفعتكم ${origShort(e)} لحساب ${an} بتاريخ ${fdt(e.t)}.\nالمتبقي على حساب ${an}: ${money(dueOf(c,e.acct))}${e.ptsEarned?`\nربحتم ${e.ptsEarned} نقطة مع هذه الدفعة.`:''}\nIssam Station / I Market`}
+const acEN=a=>a==='market'?'I Market':'Station';const acAR=a=>a==='market'?'I Market':'المحطة';
+const lineEN=e=>{const sv=e.fuel&&svcOf(e.fuel);const nm=sv?sv.en:(e.note||'Purchase');return nm+(e.liters?` – ${e.liters} L`+(e.lprice?` × ${money(e.lprice)}`:''):'')};
+const lineAR=e=>{const sv=e.fuel&&svcOf(e.fuel);const nm=sv?(sv.ar||sv.en):(e.note||'مشتريات');return nm+(e.liters?` – ${e.liters} ليتر`+(e.lprice?` × ${money(e.lprice)}`:''):'')};
+const SIGN='\n\nIssam Station | I Market – Barouk\nThank you for choosing us | شكراً لاختياركم';
+function ledMsg(c,e){const d=fdt(e.t),due=money(dueOf(c,e.acct));
+ if(e.type==='debt')return `*Issam Station – Account notice*\nDear ${c.name},\nA charge has been added to your ${acEN(e.acct)} account:\n• ${lineEN(e)}\n• Amount: ${origShort(e)}\n• Date: ${d}${e.driver?`\n• Driver: ${e.driver}`:''}\nBalance due: *${due}* (fresh USD)\n\n*إشعار حساب*\nعزيزنا ${c.name}،\nتمت إضافة مبلغ إلى حسابكم لدى ${acAR(e.acct)}:\n• ${lineAR(e)}\n• المبلغ: ${origShort(e)}\n• التاريخ: ${d}${e.driver?`\n• السائق: ${e.driver}`:''}\nالرصيد المستحق: *${due}* (دولار فريش)`+SIGN;
+ return `*Issam Station – Payment receipt*\nDear ${c.name},\nWe have received your payment of *${origShort(e)}* on ${d} for your ${acEN(e.acct)} account.\nRemaining balance: *${due}*${e.ptsEarned?`\nPoints earned with this payment: ${e.ptsEarned}`:''}\n\n*إيصال دفع*\nعزيزنا ${c.name}،\nاستلمنا دفعتكم بقيمة *${origShort(e)}* بتاريخ ${d} لحساب ${acAR(e.acct)}.\nالرصيد المتبقي: *${due}*${e.ptsEarned?`\nالنقاط المكتسبة مع هذه الدفعة: ${e.ptsEarned}`:''}`+SIGN}
 function stmtText(c,from,to,acct){const f=new Date(from+'T00:00').getTime(),t=new Date(to+'T23:59:59').getTime(),all=(c.ledger||[]).filter(e=>(e.acct||'station')===acct).sort((a,b)=>a.t-b.t);
  let open=0;all.filter(e=>e.t<f).forEach(e=>open+=e.type==='debt'?e.amt:-e.amt);let bal=open,deb=0,pay=0,lit={};
- const lines=all.filter(e=>e.t>=f&&e.t<=t).map(e=>{if(e.type==='debt'){bal+=e.amt;deb+=e.amt;if(e.liters){const k=e.note||'وقود';lit[k]=(lit[k]||0)+e.liters}}else{bal-=e.amt;pay+=e.amt}return `${fdt(e.t)}  ${e.type==='debt'?'دين':'دفعة'}${e.note?' '+e.note:''}${fuelTx(e)}${e.driver?' – السائق: '+e.driver:''}  ${e.type==='debt'?'+':'−'}${e.cur==='LBP'?lbp(e.orig)+' ÷ '+Number(e.rate).toLocaleString('en-US')+' = '+money(e.amt):money(e.amt)}`});
- const fd=d=>fdt(d+'T12:00');const an=acct==='market'?'I Market':'المحطة';
- return `Issam Station / I Market\nكشف حساب ${an}: ${c.name}\nمن ${fd(from)} إلى ${fd(to)}\nالمجاميع بالدولار الفريش\n\nالرصيد السابق: ${money(open)}\n${lines.join('\n')||'لا حركات في هذه الفترة'}\n\nمجموع الديون: ${money(deb)}${Object.keys(lit).length?'\n'+Object.entries(lit).map(([k,v])=>`مجموع ${k}: ${Math.round(v*100)/100} ليتر`).join('\n'):''}\nمجموع الدفعات: ${money(pay)}\nالرصيد بتاريخ ${fd(to)}: ${money(bal)}\n\nشكراً لتعاملكم معنا`}
-function migrate(){const st=S.settings,d=DEF().settings;if(!st.staff)st.staff=d.staff;if(!st.remind)st.remind=d.remind;if(st.fullDays==null)st.fullDays=35;if(st.halfDays==null)st.halfDays=60;if(!st.staffNums)st.staffNums=[];if(!st.staffPin)st.staffPin='0000';if(!st.stationRate)st.stationRate=89700;if(st.peopleV!==2){const D=DEF().settings;st.owners=[...new Set([...(st.owners||[]),...D.owners])];st.staffNums=[...new Set([...(st.staffNums||[]),...D.staffNums])];st.orderStaffNums=[...new Set([...(st.orderStaffNums||[]),...D.orderStaffNums])];st.people={...D.people,...(st.people||{})};st.peopleV=2}
+ const lines=all.filter(e=>e.t>=f&&e.t<=t).map(e=>{if(e.type==='debt'){bal+=e.amt;deb+=e.amt;if(e.liters){const k=lineEN({fuel:e.fuel,note:e.note});lit[k]=(lit[k]||0)+e.liters}}else{bal-=e.amt;pay+=e.amt}return `${fdt(e.t)} | ${e.type==='debt'?'Charge – دين':'Payment – دفعة'} | ${e.type==='debt'?lineEN(e):'Thank you'}${e.driver?' | Driver/السائق: '+e.driver:''} | ${e.type==='debt'?'+':'−'}${e.cur==='LBP'?lbp(e.orig)+' ÷ '+Number(e.rate).toLocaleString('en-US')+' = '+money(e.amt):money(e.amt)}`});
+ const fd=d=>fdt(d+'T12:00');
+ return `*Issam Station – Statement of account | كشف حساب*\nAccount | الحساب: ${acEN(acct)} – ${acAR(acct)}\nClient | الزبون: ${c.name}\nPeriod | الفترة: ${fd(from)} → ${fd(to)}\nAll totals in fresh USD | المجاميع بالدولار الفريش\n\nOpening balance | الرصيد السابق: ${money(open)}\n${lines.join('\n')||'No transactions in this period | لا حركات في هذه الفترة'}\n\nTotal charges | مجموع الديون: ${money(deb)}${Object.keys(lit).length?'\n'+Object.entries(lit).map(([k,v])=>`Total litres | مجموع الليترات (${k}): ${Math.round(v*100)/100} L`).join('\n'):''}\nTotal payments | مجموع الدفعات: ${money(pay)}\n*Balance as of ${fd(to)} | الرصيد: ${money(bal)}*`+SIGN}
+function migrate(){const st=S.settings,d=DEF().settings;if(!st.staff)st.staff=d.staff;if(!st.remind)st.remind=d.remind;if(st.fullDays==null)st.fullDays=35;if(st.halfDays==null)st.halfDays=60;if(!st.staffNums)st.staffNums=[];if(!st.staffPin)st.staffPin='0000';if(!st.stationRate)st.stationRate=89700;if(st.marketPer==null)st.marketPer=1.11;if(st.noShowPts==null)st.noShowPts=10;if(st.msgV!==2){if(!st.remind||/^مرحبا \{name\}/.test(st.remind))st.remind=DEF().settings.remind;st.msgV=2}(st.services||[]).forEach(x=>{if(x.mode==='appt'&&!(x.types&&x.types.length))x.types=x.id==='carwash'?[{en:'Car',ar:'سيارة',min:x.slot||30},{en:'Bus',ar:'باص',min:40}]:[{en:'Car',ar:'سيارة',min:x.slot||30}]});if(st.peopleV!==2){const D=DEF().settings;st.owners=[...new Set([...(st.owners||[]),...D.owners])];st.staffNums=[...new Set([...(st.staffNums||[]),...D.staffNums])];st.orderStaffNums=[...new Set([...(st.orderStaffNums||[]),...D.orderStaffNums])];st.people={...D.people,...(st.people||{})};st.peopleV=2}
  Object.values(S.customers).forEach(c=>{if(!c.ledger){c.ledger=[];const open=(c.due||0)+(c.lastPay?c.lastPay.amt:0);if(open>0)c.ledger.push({id:uid(),t:(c.lastPay?.t||Date.now())-864e5,type:'debt',amt:open,note:'Opening balance',staff:'',ref:''});if(c.lastPay)c.ledger.push({id:uid(),t:c.lastPay.t,type:'pay',amt:c.lastPay.amt,note:'',staff:'',ref:''})}
   c.ledger.forEach(e=>{if(!e.cur){e.cur='USD';e.orig=e.amt}if(!e.acct)e.acct=e.wallet==='market'||/I Market/i.test(e.note||'')?'market':'station'});recalc(c)})}
 function seedDemo(){const now=Date.now(),day=864e5,inS=S.products.filter(p=>p.qty>2);if(inS.length<10)return;
@@ -387,7 +394,7 @@ function cBasket(){const c=me(),k0=null,st=S.settings;if(c&&L.m.zone===''&&c.zon
  ${k.disc?`<div class="kv ok"><span>${tx('Voucher','قسيمة')}</span><b>−${money(k.disc)}</b></div>`:''}
  ${U.mode2==='delivery'?`<div class="kv"><span>${tx('Delivery','التوصيل')}</span><b>${k.v?.type==='free_delivery'?lbp(0):k.dv.unknown?tx('confirmed on WhatsApp','يُحدد عبر واتساب'):k.dv.ok?lbp(k.feeL):'—'}</b></div>`:''}
  <div class="kv" style="font-size:20px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><b>${tx('Total','المجموع')}</b><b>${money(k.total)}</b></div><div class="kv mut sm"><span></span><span>${lbp(k.total*st.rate)}</span></div>
- <p class="xs mut" style="margin:4px 0 0">${tx(`You earn about ${Math.floor(Math.max(0,k.sub-k.disc)*st.marketRate)} points when you pay.`,`ستحصل على حوالي ${Math.floor(Math.max(0,k.sub-k.disc)*st.marketRate)} نقطة عند الدفع.`)}</p></div>
+ <p class="xs mut" style="margin:4px 0 0">${tx(`You earn about ${mktPts(k.sub-k.disc)} points when you pay.`,`ستحصل على حوالي ${mktPts(k.sub-k.disc)} نقطة عند الدفع.`)}</p></div>
  <button class="btn a full" data-a="place">${IC.wa} ${tx('Send order on WhatsApp','أرسل الطلب عبر واتساب')}</button></div>`}
 function cLogin(){return top(tx('Sign in','تسجيل الدخول'),'home')+`<div class="pad"><div class="card"><h3>${tx('Sign in with your phone number','ادخل برقم هاتفك')}</h3><p class="sm mut" style="margin:0">${tx('Your points, vouchers and orders are kept under your number.','نقاطك وقسائمك وطلباتك محفوظة على رقمك.')}</p>
  <label for="ln">${tx('Full name','الاسم الكامل')}</label><input id="ln" autocomplete="name">
@@ -397,10 +404,14 @@ function cLogin(){return top(tx('Sign in','تسجيل الدخول'),'home')+`<d
  <div style="height:16px"></div><button class="btn p full" id="lbtn" data-a="login">${tx('Continue','متابعة')}</button>
  <p class="xs mut" style="margin:12px 0 0">${tx('Forgot your code?','نسيت رمزك؟')} <a href="${wa(S.settings.wa,'مرحبا، نسيت رمز الدخول إلى التطبيق. رقمي:')}" target="_blank" rel="noopener">${tx('Ask us on WhatsApp to reset it','اطلب منا إعادة تعيينه عبر واتساب')}</a></p></div></div>`}
 function openDays(){const st=S.settings,out=[];for(let i=0;out.length<st.ahead&&i<60;i++){const d=new Date();d.setDate(d.getDate()+i);if(!st.closed.includes(d.getDay()))out.push(dk(d))}return out}
-function slotsFor(d,s){const st=S.settings,[oh,om]=st.open.split(':').map(Number),[ch,cm]=st.close.split(':').map(Number);const out=[],now=new Date();
- for(let m=oh*60+om;m+s.slot<=ch*60+cm;m+=s.slot){const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-  const past=d===dk(now)&&m<=now.getHours()*60+now.getMinutes()+30;const taken=S.orders.filter(o=>o.appt&&o.svc===s.id&&o.appt.d===d&&o.appt.t===t&&o.status!=='cancelled').length;
-  out.push({t,full:past||taken>=s.cap})}return out}
+const toMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
+const fromMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function slotsFor(d,s,dur){const st=S.settings,op=toMin(st.open),cl=toMin(st.close),step=Math.max(5,s.slot||30);dur=dur||step;const out=[],now=new Date();
+ const seen=new Set(),bk=[];(S.busy||[]).concat(S.orders.filter(o=>o.appt).map(o=>({id:o.id,svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur,st:o.status}))).forEach(b=>{if(seen.has(b.id))return;seen.add(b.id);if(b.svc===s.id&&b.d===d&&!['cancelled','noshow'].includes(b.st)){const a=toMin(b.t);bk.push([a,a+(b.dur||step)])}});
+ for(let m=op;m+dur<=cl;m+=step){const past=d===dk(now)&&m<=now.getHours()*60+now.getMinutes()+30;
+  const pts=[m,...bk.map(b=>b[0]).filter(x=>x>m&&x<m+dur)];const most=Math.max(0,...pts.map(x=>bk.filter(b=>b[0]<=x&&x<b[1]).length));
+  out.push({t:fromMin(m),full:past||most>=(s.cap||1)})}return out}
+const vtypes=s=>(s.types&&s.types.length?s.types:[{en:'Car',ar:'سيارة',min:s.slot||30}]);
 const unitTx=s=>s.unit==='L'?tx('litre','ليتر'):s.unit==='B'?tx('barrel','برميل'):'$1';
 function svcCard(s){const c=me(),open=U.svc===s.id;
  const head=`<div class="row" style="flex-wrap:nowrap"><span class="ic" style="width:52px;height:52px;border-radius:14px;background:var(--soft);color:var(--softink);display:grid;place-items:center;flex:none">${SVCIC[s.id]||IC.star}</span><div class="sp"><b style="font-size:18px">${esc(sName(s))}</b><div class="xs mut">${s.rate} ${tx('points per','نقطة لكل')} ${unitTx(s)}</div></div></div>`;
@@ -408,13 +419,14 @@ function svcCard(s){const c=me(),open=U.svc===s.id;
  if(!open)return `<div class="card">${head}<button class="btn p full" style="margin-top:14px" data-a="svc" data-v="${s.id}">${s.mode==='appt'?IC.cal+' '+tx('Book a time','احجز موعداً'):IC.truck+' '+tx('Order now','اطلب الآن')}</button></div>`;
  const vs=c?usableVouchers(c,'station'):[];const vsel=vs.length?`<label>${tx('Voucher','قسيمة')}</label><select id="svc-v"><option value="">${tx('No voucher','بدون قسيمة')}</option>${vs.map(v=>`<option value="${esc(v.code)}">${esc(tx(v.en,v.ar))}</option>`).join('')}</select>`:'';
  const close=`<button class="btn o full" style="margin-top:8px" data-a="svc" data-v="">${tx('Close','إغلاق')}</button>`;
- if(s.mode==='appt'){const days=openDays();if(!U.ad||!days.includes(U.ad))U.ad=days[0];const sl=slotsFor(U.ad,s);
-  return `<div class="card">${head}<label>${tx('Day','اليوم')}</label><div class="chips" style="padding:0 0 4px">${days.map(d=>`<button class="${U.ad===d?'on':''}" data-a="aday" data-v="${d}">${dLabel(d,AR())}</button>`).join('')}</div>
+ if(s.mode==='appt'){const days=openDays();if(!U.ad||!days.includes(U.ad))U.ad=days[0];const ty0=vtypes(s),sl=slotsFor(U.ad,s,+ty0[Math.min(U.vt||0,ty0.length-1)].min);
+  const ty=vtypes(s),vt=Math.min(U.vt||0,ty.length-1),dur=+ty[vt].min||s.slot;
+  return `<div class="card">${head}${ty.length>1?`<label>${tx('Vehicle type','نوع المركبة')}</label><div class="seg" style="flex-wrap:wrap">${ty.map((x,i)=>`<button class="${i===vt?'on':''}" data-a="vtype" data-v="${i}">${esc(tx(x.en,x.ar||x.en))} · ${x.min} ${tx('min','د')}</button>`).join('')}</div>`:''}<label>${tx('Day','اليوم')}</label><div class="chips" style="padding:0 0 4px">${days.map(d=>`<button class="${U.ad===d?'on':''}" data-a="aday" data-v="${d}">${dLabel(d,AR())}</button>`).join('')}</div>
   <label>${tx('Time','الساعة')}</label>${sl.some(x=>!x.full)?`<div class="slots" dir="ltr">${sl.map(x=>`<button class="${U.at===x.t?'on':''}" data-a="atime" data-v="${x.t}" ${x.full?'disabled':''}>${x.t}</button>`).join('')}</div>`:`<p class="mut">${tx('No free times this day.','لا مواعيد متاحة في هذا اليوم.')}</p>`}
   ${me()?'':signPrompt()}
   <label for="car">${tx('Your car (model and colour)','سيارتك (النوع واللون)')}</label><input id="car" value="${esc(U.car||'')}">${vsel}
   <label for="sn">${tx('Note','ملاحظة')}</label><input id="sn"><div style="height:14px"></div>
-  <button class="btn a full" data-a="sreq" data-v="${s.id}" ${U.at?'':'disabled'}>${U.at?tx(`Book ${dLabel(U.ad)} at ${U.at}`,`احجز ${dLabel(U.ad,true)} الساعة ${U.at}`):tx('Choose a time','اختر الساعة')}</button>${close}</div>`}
+  <button class="btn a full" data-a="sreq" data-v="${s.id}" ${U.at?'':'disabled'}>${U.at?tx(`Book ${dLabel(U.ad)} at ${U.at} – ${dur} min`,`احجز ${dLabel(U.ad,true)} الساعة ${U.at} – ${dur} دقيقة`):tx('Choose a time','اختر الساعة')}</button>${close}</div>`}
  const bl=S.settings.barrelL,est=U.bar*bl*s.lprice;
  return `<div class="card">${head}
   <label for="mn">${tx('Name of the person receiving','اسم المستلم')}</label><input id="mn" value="${esc(U.mn??(c?.name||''))}">
@@ -424,7 +436,7 @@ function svcCard(s){const c=me(),open=U.svc===s.id;
   <label for="st">${tx('Preferred day and time','اليوم والوقت المناسب')}</label><input id="st" value="${esc(U.st||'')}">${vsel}
   <label for="sn">${tx('Note','ملاحظة')}</label><input id="sn"><div style="height:14px"></div>
   <button class="btn a full" data-a="sreq" data-v="${s.id}">${tx('Send order on WhatsApp','أرسل الطلب عبر واتساب')}</button>${close}</div>`}
-function cStation(){return top(tx('Station services','خدمات المحطة'),'home')+`<div class="pad">${S.settings.services.map(svcCard).join('')}</div>`}
+function cStation(){return top(tx('Station services','خدمات المحطة'),'home')+`<div class="pad">${S.settings.services.filter(x=>!x.off).map(svcCard).join('')}</div>`}
 function trackHtml(o){const f=flow(o),i=f.indexOf(o.status),s=ST[o.status]||['',''];return `<div class="track">${f.map((x,j)=>`<i class="${o.status!=='cancelled'&&j<=i?'on':''}"></i>`).join('')}</div><span class="sm" style="font-weight:600">${tx(s[0],s[1])}</span>`}
 function cAccount(){const c=me();if(!c)return S.me?top(tx('My account','حسابي'),'home')+`<p class="note">${tx('Loading…','جار التحميل…')}</p>`:cLogin();
  const mine=S.orders.filter(o=>o.phone===c.phone),vs=S.settings.vouchers.filter(v=>v.on);
@@ -459,9 +471,15 @@ function orderText(o){const s=svcOf(o.svc),Lr=[];
  else if(o.appt){Lr.push(`*حجز ${s?.ar||s?.en} – رقم ${o.no}*`,`الاسم: ${o.name}`,`الهاتف: ${showPhone(o.phone)}`,`الموعد: ${dLabel(o.appt.d,true)} الساعة ${o.appt.t}`);if(o.car)Lr.push(`السيارة: ${o.car}`)}
  else{Lr.push(`*طلب ${s?.ar||s?.en} – رقم ${o.no}*`,`اسم المستلم: ${o.name}`,`الهاتف: ${showPhone(o.phone)}`,`هاتف المستلم: ${showPhone(o.recvPhone||o.phone)}`,`عدد البراميل: ${o.barrels} (${o.barrels*S.settings.barrelL} ليتر)`,`العنوان: ${o.place} – ${o.address}`);if(o.mapLink||o.loc)Lr.push(`الموقع: ${o.mapLink||mapUrl(o.loc)}`);if(o.when)Lr.push(`الوقت المناسب: ${o.when}`)}
  if(o.voucher)Lr.push(`قسيمة: ${o.vn} (${o.voucher})`);Lr.push(`الدفع: نقداً`);if(o.note)Lr.push(`ملاحظة: ${o.note}`);return Lr.join('\n')}
-function statusMsg(o){const s=ST[o.status],sv=svcOf(o.svc);let t=`مرحبا ${o.name}، ${o.appt?'موعدك':'طلبك'} رقم ${o.no}: ${s[1]}`;
- if(o.appt&&o.status!=='done')t+=`\n${sv?.ar||sv?.en}: ${dLabel(o.appt.d,true)} الساعة ${o.appt.t}`;
- if(o.status==='done'){const c=cust(o.phone);t+=`\nالمجموع: ${money(o.total)}`+(o.ptsEarned?`\nربحت ${o.ptsEarned} نقطة. رصيدك: الماركت ${c.pts.market}، المحطة ${c.pts.station}`:'')+`\nشكراً لك – Issam Station`}return t}
+const OSE={new:'has been received',confirmed:'is confirmed',preparing:'is being prepared',out:'is on its way to you',ready:'is ready for pickup',done:'is completed',cancelled:'has been cancelled',noshow:'was missed'};
+const OSA={new:'تم استلامه',confirmed:'مؤكد',preparing:'قيد التحضير',out:'في الطريق إليك',ready:'جاهز للاستلام',done:'تم بنجاح',cancelled:'تم إلغاؤه',noshow:'لم يتم الحضور'};
+function statusMsg(o){const sv=svcOf(o.svc),c=cust(o.phone),ap=o.appt;const what=ap?`${sv?.en||'appointment'} appointment`:'order',whatA=ap?`موعد ${sv?.ar||sv?.en||''}`:'طلبكم';
+ const when=ap?`\n• ${dLabel(ap.d)} at ${ap.t}${ap.type?` – ${ap.type}`:''}${ap.dur?` (${ap.dur} min)`:''}`:'',whenA=ap?`\n• ${dLabel(ap.d,true)} الساعة ${ap.t}${ap.typeAr?` – ${ap.typeAr}`:''}${ap.dur?` (${ap.dur} دقيقة)`:''}`:'';
+ let en=`*Issam Station – ${ap?'Appointment':'Order'} update*\nDear ${o.name},\nYour ${what} #${o.no} ${OSE[o.status]||o.status}.${o.status!=='noshow'?when:''}`;
+ let ar=`*تحديث ${ap?'الموعد':'الطلب'}*\nعزيزنا ${o.name}،\n${whatA} رقم ${o.no}: ${OSA[o.status]||o.status}.${o.status!=='noshow'?whenA:''}`;
+ if(o.status==='done'){en+=`\nTotal: ${money(o.total)}${o.ptsEarned?`\nPoints earned: ${o.ptsEarned} – your balance: Market ${c.pts.market}, Station ${c.pts.station}`:''}`;ar+=`\nالمجموع: ${money(o.total)}${o.ptsEarned?`\nالنقاط المكتسبة: ${o.ptsEarned} – رصيدكم: الماركت ${c.pts.market}، المحطة ${c.pts.station}`:''}`}
+ if(o.status==='noshow'){en=`*Issam Station – Missed appointment*\nDear ${o.name},\nWe missed you at your ${sv?.en||''} appointment on ${dLabel(ap.d)} at ${ap.t}.\nAs per our policy, ${o.penalty||0} points have been deducted from your station points (balance: ${c.pts.station}).\nTo book again, please use the app or contact us.`;ar=`*موعد فائت*\nعزيزنا ${o.name}،\nلم نتشرّف بحضوركم إلى موعد ${sv?.ar||''} بتاريخ ${dLabel(ap.d,true)} الساعة ${ap.t}.\nوفقاً لسياستنا، تم خصم ${o.penalty||0} نقطة من نقاط المحطة (الرصيد: ${c.pts.station}).\nلحجز موعد جديد يرجى استعمال التطبيق أو التواصل معنا.`}
+ return en+'\n\n'+ar+SIGN}
 
 /* ---------- FUEL PRICES ---------- */
 const fuelSvcs=()=>S.settings.services.filter(x=>x.lprice>0);
@@ -483,26 +501,27 @@ function cOrders(){if(!isOrderStaff())return cHome();
 /* ---------- STATION STAFF ---------- */
 function cStaff(){if(!isStaff())return cHome();
  if(!(U.sok||(isOwner()&&U.ok)))return top(tx('Station staff','موظف المحطة'),'home')+`<div class="pad"><div class="card"><label for="spin">${tx('Staff PIN','رمز الموظف')}</label><input id="spin" type="password" inputmode="numeric" autocomplete="off"><div style="height:12px"></div><button class="btn p full" data-a="spin">${tx('Open','فتح')}</button></div></div>`;
- const st=S.settings,c=S.customers[normPhone(U.fp||'')],svcs=st.services.filter(x=>x.mode!=='appt'||x.lprice>0);if(!U.ff)U.ff=(svcs[0]||{}).id;const sv=svcOf(U.ff);
- const today=[];Object.values(S.customers).forEach(x=>(x.ledger||[]).forEach(e=>{if(e.type==='debt'&&(e.acct||'station')==='station'&&dk(e.t)===dk(Date.now()))today.push({c:x,e})}));today.sort((a,b)=>b.e.t-a.e.t);
- const lit={};today.forEach(x=>{if(x.e.liters){const k=x.e.note||'';lit[k]=(lit[k]||0)+x.e.liters}});
+ const st=S.settings,c=S.customers[normPhone(U.fp||'')],svcs=st.services.filter(x=>!x.off&&(x.mode!=='appt'||x.lprice>0));if(!U.ff)U.ff=(svcs[0]||{}).id;const sv=svcOf(U.ff);
+ const PAY=U.fmode==='pay';const today=[];Object.values(S.customers).forEach(x=>(x.ledger||[]).forEach(e=>{if((e.acct||'station')==='station'&&dk(e.t)===dk(Date.now()))today.push({c:x,e})}));today.sort((a,b)=>b.e.t-a.e.t);
+ const lit={};today.forEach(x=>{if(x.e.type==='debt'&&x.e.liters){const k=x.e.note||'';lit[k]=(lit[k]||0)+x.e.liters}});const tDebt=today.filter(x=>x.e.type==='debt').reduce((a,x)=>a+x.e.amt,0),tPay=today.filter(x=>x.e.type==='pay').reduce((a,x)=>a+x.e.amt,0);
  const last=U.flast&&S.customers[U.flast.phone],le=last&&last.ledger.find(e=>e.id===U.flast.id);
- return top(tx('Station debt','دين المحطة'),'home')+`<div class="pad">${pricesBanner()}
- ${le?`<div class="card" style="background:var(--soft)"><b>${tx('Saved','تم الحفظ')}: ${esc(last.name)}${le.driver?' – '+esc(le.driver):''}</b><div class="sm">${esc(le.note)} ${le.liters?le.liters+' L · ':''}${origTx(le)} · ${tx('Station balance','رصيد المحطة')} ${money(dueOf(last,'station'))}</div>
-  ${quiet(last)?`<p class="xs mut" style="margin:8px 0 0">${tx('Group account – added to the group statement.','حساب شركة – أُضيف إلى كشف الحساب.')}</p>`:`<a class="btn a" style="margin-top:10px" href="${wa(last.phone,ledMsg(last,le))}" target="_blank" rel="noopener">${IC.wa} ${tx('Send to client on WhatsApp','أرسل للزبون عبر واتساب')}</a>`}</div>`:''}
- <div class="card"><h3>${tx('New debt','دين جديد')}</h3>
+ return top(tx('Station – debt or payment','المحطة – دين أو دفعة'),'home')+`<div class="pad">${pricesBanner()}
+ ${le?`<div class="card" style="background:var(--soft)"><b>${le.type==='pay'?tx('Payment saved','تم حفظ الدفعة'):tx('Debt saved','تم حفظ الدين')}: ${esc(last.name)}${le.driver?' – '+esc(le.driver):''}</b><div class="sm">${le.type==='debt'?esc(le.note)+' '+(le.liters?le.liters+' L · ':''):''}${origTx(le)} · ${tx('Station balance','رصيد المحطة')} ${money(dueOf(last,'station'))}</div>
+  ${quiet(last)&&le.type==='debt'?`<p class="xs mut" style="margin:8px 0 0">${tx('Group account – added to the group statement.','حساب شركة – أُضيف إلى كشف الحساب.')}</p>`:`<a class="btn a" style="margin-top:10px" href="${wa(last.phone,ledMsg(last,le))}" target="_blank" rel="noopener">${IC.wa} ${tx('Send to client on WhatsApp','أرسل للزبون عبر واتساب')}</a>`}</div>`:''}
+ <div class="card"><div class="seg" style="margin-bottom:6px"><button class="${!PAY?'on':''}" data-a="fmode" data-v="debt">${tx('Debt','دين')}</button><button class="${PAY?'on':''}" data-a="fmode" data-v="pay">${tx('Payment received','دفعة مستلمة')}</button></div>
  <label for="fp">${tx('Client phone','هاتف الزبون')}</label><input id="fp" inputmode="tel" dir="ltr" data-c="fpl" value="${esc(U.fp||'')}" placeholder="70 123 456">
  <label for="fn">${tx('Client name','اسم الزبون')}</label><input id="fn" value="${esc(c?c.name:(U.fn||''))}">
- ${c&&c.group?`<label for="fd">${tx('Driver name','اسم السائق')} *</label><input id="fd" value="${esc(U.fd||'')}"><p class="xs mut" style="margin:4px 0 0">${tx('Company account','حساب شركة')} – ${esc(c.name)}</p>`:''}
+ ${c&&c.group&&!PAY?`<label for="fd">${tx('Driver name','اسم السائق')} *</label><input id="fd" value="${esc(U.fd||'')}"><p class="xs mut" style="margin:4px 0 0">${tx('Company account','حساب شركة')} – ${esc(c.name)}</p>`:''}
  ${c?`<p class="xs mut" style="margin:6px 0 0">${tx('Station balance now','رصيد المحطة الآن')}: <b>${money(dueOf(c,'station'))}</b></p>`:''}
- <label>${tx('What','النوع')}</label><div class="seg" style="flex-wrap:wrap">${svcs.map(x=>`<button class="${U.ff===x.id?'on':''}" data-a="ffuel" data-v="${x.id}">${esc(sName(x))}</button>`).join('')}</div>
+ ${PAY?'':`<label>${tx('What','النوع')}</label>`}<div class="seg" style="flex-wrap:wrap;${PAY?'display:none':''}">${svcs.map(x=>`<button class="${U.ff===x.id?'on':''}" data-a="ffuel" data-v="${x.id}">${esc(sName(x))}</button>`).join('')}</div>
  <label>${tx('Currency','العملة')}</label><div class="seg"><button class="${U.fcur!=='LBP'?'on':''}" data-a="fcur" data-v="USD">${tx('Dollar $','دولار $')}</button><button class="${U.fcur==='LBP'?'on':''}" data-a="fcur" data-v="LBP">${tx('Lira LBP','ليرة LBP')}</button></div>
- <div class="two" style="margin:0"><div><label for="fl">${tx('Litres','ليترات')}</label><input id="fl" inputmode="decimal" value="${esc(U.fl||'')}"></div><div><label for="fa">${U.fcur==='LBP'?tx('Amount LBP','المبلغ ل.ل'):tx('Amount $','المبلغ $')}</label><input id="fa" inputmode="decimal" value="${esc(U.fa||'')}"></div></div>
+ <label for="fa">${U.fcur==='LBP'?tx('Amount in LBP','المبلغ بالليرة'):tx('Amount in $','المبلغ بالدولار')}</label><input id="fa" inputmode="decimal" value="${esc(U.fa||'')}" style="font-size:22px;font-weight:700">
+ ${PAY?`<label for="fnote">${tx('Note (optional)','ملاحظة (اختياري)')}</label><input id="fnote" value="${esc(U.fnote||'')}">`:`<p class="sm" style="margin:8px 0 0">${tx('Litres','الليترات')}: <b id="flit">${litFromAmt(num(U.fa))||'—'}</b></p>`}
  <p class="xs mut" style="margin:6px 0 0">${sv&&sv.lprice?`${tx('Price','السعر')}: ${money(sv.lprice)} / ${tx('litre','ليتر')} · `:''}${tx('Station rate','سعر صرف المحطة')}: ${lbp(rateOf('station'))} / $1</p>
- <div style="height:14px"></div><button class="btn a full" data-a="fsave">${tx('Save debt','سجّل الدين')}</button></div>
- <h2>${tx('Today’s station debts','ديون المحطة اليوم')} (${today.length})</h2>
- ${Object.keys(lit).length?`<div class="row" style="margin-bottom:8px">${Object.entries(lit).map(([k,v])=>`<span class="badge">${esc(k)}: ${Math.round(v*100)/100} L</span>`).join('')}<span class="badge p">${money(today.reduce((a,x)=>a+x.e.amt,0))} ${tx('fresh','فريش')}</span></div>`:''}
- <div class="card" style="padding:4px 14px">${today.map(x=>`<div class="kv sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${new Date(x.e.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · <b>${esc(x.c.name)}</b>${x.e.driver?' – '+esc(x.e.driver):''} · ${esc(x.e.note)} · ${esc(byName(x.e.by))} ${x.e.liters?x.e.liters+' L':''}</span><b>${origShort(x.e)}</b></div>`).join('')||`<p class="mut sm">${tx('No debts yet today.','لا ديون اليوم بعد.')}</p>`}</div></div>`}
+ <div style="height:14px"></div><button class="btn a full" data-a="fsave">${PAY?tx('Save payment','سجّل الدفعة'):tx('Save debt','سجّل الدين')}</button></div>
+ <h2>${tx('Today at the station','حركة المحطة اليوم')} (${today.length})</h2><div class="row" style="margin-bottom:8px"><span class="badge">${tx('Debts','ديون')}: ${money(tDebt)}</span><span class="badge">${tx('Payments','دفعات')}: ${money(tPay)}</span></div>
+ ${Object.keys(lit).length?`<div class="row" style="margin-bottom:8px">${Object.entries(lit).map(([k,v])=>`<span class="badge">${esc(k)}: ${Math.round(v*100)/100} L</span>`).join('')}</div>`:''}
+ <div class="card" style="padding:4px 14px">${today.map(x=>`<div class="kv sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${new Date(x.e.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · <b>${esc(x.c.name)}</b>${x.e.driver?' – '+esc(x.e.driver):''} · ${x.e.type==='pay'?tx('Payment','دفعة'):esc(x.e.note)} · ${esc(byName(x.e.by))} ${x.e.liters?x.e.liters+' L':''}</span><b style="color:${x.e.type==='pay'?'var(--ok)':'var(--ink)'}">${x.e.type==='pay'?'−':'+'}${origShort(x.e)}</b></div>`).join('')||`<p class="mut sm">${tx('Nothing yet today.','لا شيء اليوم بعد.')}</p>`}</div></div>`}
 
 /* ---------- OWNER ---------- */
 function oGate(){return `<div class="phone">${top('Owner panel','home')}<div class="pad"><div class="card"><label for="pin">Owner PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"><p class="xs mut">Sample PIN 1234 – change it in Settings.</p><button class="btn p full" data-a="pin">Open</button></div></div></div>`}
@@ -519,18 +538,18 @@ function oOrders(){const f=U.of,inF=(o,k)=>k==='active'?!['done','cancelled'].in
 function oCard(o){const f=flow(o),i=f.indexOf(o.status),nx=f[i+1],s=svcOf(o.svc);
  return `<div class="card"><div class="row"><b style="font-size:18px">#${o.no}</b><span class="badge ${o.status==='new'?'a':o.status==='cancelled'?'r':''}">${ST[o.status][0]}</span><span class="badge">${o.kind==='market'?'Market':esc(s?.en||'Station')}</span><span class="sp"></span><b class="price">${o.total?money(o.total):''}</b></div>
  <div style="margin-top:4px"><b>${esc(o.name)}</b> · <a href="${wa(o.phone,'')}" target="_blank" rel="noopener">${esc(showPhone(o.phone))}</a> <span class="xs mut">${fmtD(o.t)}</span></div>
- ${o.appt?`<div style="font-size:17px;margin-top:4px"><b>${o.appt.t}</b> · ${dLabel(o.appt.d)}${o.car?' · '+esc(o.car):''}</div>`:''}
+ ${o.appt?`<div style="font-size:17px;margin-top:4px"><b>${o.appt.t}${o.appt.dur?'–'+fromMin(toMin(o.appt.t)+o.appt.dur):''}</b> · ${dLabel(o.appt.d)}${o.appt.type?' · '+esc(o.appt.type):''}${o.car?' · '+esc(o.car):''}</div>`:''}${o.status==='noshow'?`<div class="xs" style="color:var(--red)">Did not come – ${o.penalty||0} points deducted</div>`:''}
  ${o.barrels?`<div style="font-size:17px;margin-top:4px"><b>${o.barrels} barrels</b> (${o.barrels*S.settings.barrelL} L)${o.when?' · '+esc(o.when):''}</div>`:''}
  ${o.items.length?`<div class="sm" dir="auto">${o.items.map(x=>`${x.q}× ${esc(x.name)}`).join(', ')}</div>`:''}
  <div class="sm mut">${o.mode==='delivery'?`${esc(o.place||'')} – ${esc(o.address||'')}${o.feeLBP?' · '+lbp(o.feeLBP):''}${o.feeTBC?' · <b>fee to confirm</b>':''}${o.mapLink||o.loc?` · <a href="${o.mapLink||mapUrl(o.loc)}" target="_blank" rel="noopener">map</a>`:''} · `:''}${esc(o.pay)}${o.voucher?' · Voucher '+esc(o.vn):''}${o.note?' · '+esc(o.note):''}</div>
  ${o.kind==='station'&&!['done','cancelled'].includes(o.status)?`<div class="row" style="margin-top:8px"><label style="margin:0">Final $</label><input style="width:100px" inputmode="decimal" data-c="samt" data-v="${o.id}" value="${o.total||''}"></div>`:''}
  ${o.ptsEarned?`<div class="xs ok">+${o.ptsEarned} points given</div>`:''}
- <div class="row" style="margin-top:10px">${nx&&o.status!=='cancelled'?`<button class="btn p" data-a="adv" data-v="${o.id}">→ ${nx==='done'?'Done – paid':ST[nx][0]}</button>${nx==='done'&&isOwner()?`<button class="btn o" data-a="advdebt" data-v="${o.id}">Done – on debt (دين)</button>`:''}`:''}<a class="btn o" href="${wa(o.phone,statusMsg(o))}" target="_blank" rel="noopener">${IC.wa} Notify</a>${!['done','cancelled'].includes(o.status)?`<button class="btn r" data-a="cancel" data-v="${o.id}">Cancel</button>`:''}</div></div>`}
+ <div class="row" style="margin-top:10px">${nx&&o.status!=='cancelled'?`<button class="btn p" data-a="adv" data-v="${o.id}">→ ${nx==='done'?'Done – paid':ST[nx][0]}</button>${nx==='done'&&isOwner()?`<button class="btn o" data-a="advdebt" data-v="${o.id}">Done – on debt (دين)</button>`:''}`:''}<a class="btn o" href="${wa(o.phone,statusMsg(o))}" target="_blank" rel="noopener">${IC.wa} Notify</a>${o.appt&&['new','confirmed'].includes(o.status)?`<button class="btn o" data-a="noshow" data-v="${o.id}">Didn't come (−${S.settings.noShowPts} pts)</button>`:''}${!['done','cancelled','noshow'].includes(o.status)?`<button class="btn r" data-a="cancel" data-v="${o.id}">Cancel</button>`:''}</div></div>`}
 function oAppts(){const days=[];for(let i=-1;i<14;i++){const d=new Date();d.setDate(d.getDate()+i);days.push(dk(d))}
- if(!U.oad)U.oad=dk(new Date());const list=S.orders.filter(o=>o.appt&&o.appt.d===U.oad).sort((a,b)=>a.appt.t.localeCompare(b.appt.t));const bk=S.settings.services.filter(s=>s.mode==='appt');
+ if(!U.oad)U.oad=dk(new Date());const list=S.orders.filter(o=>o.appt&&o.appt.d===U.oad).sort((a,b)=>a.appt.t.localeCompare(b.appt.t));const bk=S.settings.services.filter(s=>s.mode==='appt'&&!s.off);
  return `<div class="chips" style="padding:0 0 12px">${days.map(d=>{const n=S.orders.filter(o=>o.appt&&o.appt.d===d&&o.status!=='cancelled').length;return `<button class="${U.oad===d?'on':''}" data-a="oad" data-v="${d}">${d===dk(new Date())?'Today':dLabel(d)}${n?` (${n})`:''}</button>`}).join('')}</div>
  <details class="card" open><summary>+ Add a booking received on WhatsApp or by phone</summary><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
- <div><label>Phone</label><input id="bp" inputmode="tel" data-c="spl" data-v="bn"></div><div><label>Name</label><input id="bn"></div><div><label>Service</label><select id="bs">${bk.map(s=>`<option value="${s.id}">${esc(s.en)}</option>`).join('')}</select></div><div><label>Time</label><input id="bt" type="time" value="10:00"></div><div><label>Car</label><input id="bc"></div></div>
+ <div><label>Phone</label><input id="bp" inputmode="tel" data-c="spl" data-v="bn"></div><div><label>Name</label><input id="bn"></div><div><label>Service</label><select id="bs">${bk.map(s=>`<option value="${s.id}">${esc(s.en)}</option>`).join('')}</select></div><div><label>Vehicle</label><select id="bty">${[...new Set(bk.flatMap(s=>vtypes(s).map(x=>x.en+'|'+x.min)))].map(v=>`<option value="${esc(v)}">${esc(v.split('|')[0])} – ${v.split('|')[1]} min</option>`).join('')}</select></div><div><label>Time</label><input id="bt" type="time" value="10:00"></div><div><label>Car</label><input id="bc"></div></div>
  <p class="xs mut">Booked on ${dLabel(U.oad)}.</p><button class="btn p" data-a="obook">Save booking</button></details>
  <div class="grid">${list.map(oCard).join('')||`<p class="mut">No bookings on ${dLabel(U.oad)}.</p>`}</div>`}
 function oSale(){const opts=[['market','I Market (shop)'],...S.settings.services.map(s=>[s.id,s.en])];const r=U.saleDone&&S.orders.find(o=>o.id===U.saleDone);
@@ -541,7 +560,8 @@ function oSale(){const opts=[['market','I Market (shop)'],...S.settings.services
  <label for="spay">Payment</label><select id="spay"><option>Cash</option><option value="Credit">Debt (دين) – add to the client's account</option></select>
  <div style="height:12px"></div><button class="btn p full" data-a="sale">Save sale and give points</button></div>
  ${r?`<div class="card"><b>Saved #${r.no}</b> · ${money(r.total)} · +${r.ptsEarned} points<br><a class="btn a" style="margin-top:8px" href="${wa(r.phone,receipt(r))}" target="_blank" rel="noopener">${IC.wa} Send receipt on WhatsApp</a></div>`:''}</div>`}
-function receipt(o){const c=cust(o.phone);return `Issam Station / I Market\nإيصال رقم ${o.no} – ${fmtD(o.t)}\n${o.kind==='market'?'I Market':svcOf(o.svc)?.ar||svcOf(o.svc)?.en}: ${money(o.total)}\nنقاط هذه العملية: ${o.ptsEarned||0}\nرصيد النقاط: الماركت ${c.pts.market}، المحطة ${c.pts.station}\nالمبلغ المستحق: ${money(c.due)}\nشكراً لزيارتكم`}
+function receipt(o){const c=cust(o.phone),sv=svcOf(o.svc);return `*Issam Station – Receipt #${o.no}*\nDear ${o.name},\n${o.kind==='market'?'I Market':sv?.en}: ${money(o.total)}${o.liters?` (${o.liters} L)`:''} – ${fmtD(o.t)}\nPoints earned: ${o.ptsEarned||0} | Balance: Market ${c.pts.market}, Station ${c.pts.station}\nStation balance due: ${money(c.dueS||0)} | I Market balance due: ${money(c.dueM||0)}\n\n*إيصال رقم ${o.no}*\nعزيزنا ${o.name}،\n${o.kind==='market'?'I Market':(sv?.ar||sv?.en)}: ${money(o.total)}${o.liters?` (${o.liters} ليتر)`:''}\nالنقاط المكتسبة: ${o.ptsEarned||0} | الرصيد: الماركت ${c.pts.market}، المحطة ${c.pts.station}\nالمستحق للمحطة: ${money(c.dueS||0)} | المستحق لـ I Market: ${money(c.dueM||0)}`+SIGN}
+
 function oProducts(){const q=(U.pq||'').toLowerCase().trim();const list=S.products.filter(p=>!q||(p.name+' '+p.ref+' '+p.cat).toLowerCase().includes(q));const im=U.imp;const np=S.products.filter(p=>purl(p)).length;
  return `<div class="kpis"><div class="kpi"><span class="xs mut">Products</span><b>${S.products.length}</b></div><div class="kpi"><span class="xs mut">In stock</span><b>${S.products.filter(p=>p.qty>0).length}</b></div><div class="kpi"><span class="xs mut">With photo</span><b>${np}</b></div><div class="kpi"><span class="xs mut">Last Excel update</span><b style="font-size:17px">${S.lastImport?fmtD(S.lastImport):'From your file'}</b></div></div>
  <details class="card" ${im?'open':''}><summary>Update stock and prices from Odoo (Excel)</summary>
@@ -609,7 +629,7 @@ function oDebts(){const st=S.settings,A=U.dacct||'station',D=c=>dueOf(c,A),owing
 function oCustomers(){const q=(U.cq||'').toLowerCase();const list=Object.values(S.customers).filter(c=>!q||(c.name+c.phone).toLowerCase().includes(q));
  return `<input style="max-width:340px;margin-bottom:12px" id="cq" placeholder="Search name or phone" value="${esc(U.cq||'')}">
  <div class="grid">${list.map(c=>{const spent=S.orders.filter(o=>o.phone===c.phone&&o.status==='done').reduce((a,o)=>a+o.total,0);return `<div class="card"><div class="row"><b style="font-size:17px">${esc(c.name||'—')}</b>${S.settings.owners.includes(c.phone)?'<span class="badge p">Owner</span>':''}<span class="sp"></span><a href="${wa(c.phone,'')}" target="_blank" rel="noopener">${esc(showPhone(c.phone))}</a></div>
- <div class="row" style="margin-top:6px"><span class="badge">Market ${c.pts.market} pts</span><span class="badge">Station ${c.pts.station} pts</span><span class="badge ${c.due>0?'a':''}">Due ${money(c.due)}</span><span class="badge">Spent ${money(spent)}</span></div>
+ <div class="row" style="margin-top:6px"><span class="badge">Market ${c.pts.market} pts</span><span class="badge">Station ${c.pts.station} pts</span><span class="badge ${c.due>0?'a':''}">Due ${money(c.due)}</span><span class="badge">Spent ${money(spent)}</span>${c.noShows?`<span class="badge r">No-shows ${c.noShows}</span>`:''}</div>
  <div class="row" style="margin-top:10px"><input style="width:110px" inputmode="numeric" id="a-${c.phone}" placeholder="Points"><button class="btn o sm" data-a="ptm" data-v="${c.phone}">± Market pts</button><button class="btn o sm" data-a="pts" data-v="${c.phone}">± Station pts</button><button class="btn o sm" data-a="todebt" data-v="${c.phone}">Debts and statement</button>${isOwner()?`<button class="btn o sm" data-a="resetcode" data-v="${c.phone}">Reset sign-in code</button>`:''}</div>
  ${c.vouchers.filter(v=>!v.used).map(v=>`<div class="row xs" style="margin-top:6px"><span class="badge">${esc(v.en)} · ${esc(v.code)}</span><button class="btn o sm" data-a="vuse" data-v="${c.phone}|${v.code}">Mark used</button></div>`).join('')}</div>`}).join('')||'<p class="mut">No customers yet.</p>'}</div>`}
 function oReports(){const now=Date.now(),from=U.rr==='today'?new Date().setHours(0,0,0,0):U.rr==='all'?0:now-(+U.rr)*864e5;
@@ -633,17 +653,19 @@ function oSettings(){const st=S.settings,f=(k,l,t='decimal',v=st[k])=>`<div><lab
  <button class="btn o" style="margin-top:8px" data-a="zadd">+ Add village</button>
  <h3 style="margin-top:18px">Other places: by kilometre</h3><p class="xs mut">Straight-line distance from the shop × road factor.</p>
  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${f('perKm','LBP per km')}${f('minFee','Minimum fee LBP')}${f('factor','Road factor')}${f('maxKm','Max distance km')}<div><label>Shop location (paste Google Maps link)</label><input data-c="shoploc" value="${st.shop.lat}, ${st.shop.lng}"></div></div></div>
- <div class="card"><h3>Bookings (car wash, oil change)</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"><div><label>Opens</label><input type="time" data-c="set" data-k="open" value="${st.open}"></div><div><label>Closes</label><input type="time" data-c="set" data-k="close" value="${st.close}"></div>${f('ahead','Days ahead','numeric')}${f('barrelL','Litres per mazout barrel','numeric')}</div>
+ <div class="card"><h3>Bookings (car wash, oil change)</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"><div><label>Opens</label><input type="time" data-c="set" data-k="open" value="${st.open}"></div><div><label>Closes</label><input type="time" data-c="set" data-k="close" value="${st.close}"></div>${f('ahead','Days ahead','numeric')}${f('noShowPts','Points taken for a no-show','numeric')}${f('barrelL','Litres per mazout barrel','numeric')}</div>
  <label>Closed days</label><div class="row">${DAYS.map((d,i)=>`<label class="chk" style="margin:0"><input type="checkbox" data-c="closed" data-v="${i}" ${st.closed.includes(i)?'checked':''}> ${d}</label>`).join('')}</div></div>
  <div class="card"><h3>Services and points</h3><p class="xs mut">Market and station points are separate. Points are given only when the order is paid: cash orders when marked Done, debts when the client pays.</p>
  <div class="row" style="margin-bottom:10px"><b>Paid within</b><input style="width:70px" data-c="set" data-k="fullDays" inputmode="numeric" value="${st.fullDays}"> days = full points · <b>within</b><input style="width:70px" data-c="set" data-k="halfDays" inputmode="numeric" value="${st.halfDays}"> days = half · later = no points</div>
- <div class="row"><b>I Market:</b><input style="width:90px" data-c="set" data-k="marketRate" inputmode="decimal" value="${st.marketRate}"> points per $1</div>
- <div class="scroll"><table style="margin-top:10px"><thead><tr><th>Service</th><th>Arabic</th><th>Points</th><th>Per</th><th>$/litre</th><th>Customer can</th><th>Slot min</th><th>Cars at once</th><th></th></tr></thead><tbody>
+ <div class="row"><b>I Market:</b> 1 point for every $<input style="width:90px" data-c="set" data-k="marketPer" inputmode="decimal" value="${st.marketPer}"> spent</div>
+ <div class="scroll"><table style="margin-top:10px"><thead><tr><th>Service</th><th>Arabic</th><th>Points</th><th>Per</th><th>$/litre</th><th>Customer can</th><th>Start every (min)</th><th>Vehicles at once</th><th>Visible</th><th></th></tr></thead><tbody>
  ${st.services.map((s,i)=>`<tr><td><input style="min-width:130px" data-c="svcf" data-v="${i}" data-k="en" value="${esc(s.en)}"></td><td><input dir="rtl" style="min-width:110px" data-c="svcf" data-v="${i}" data-k="ar" value="${esc(s.ar)}"></td><td><input style="width:64px" inputmode="decimal" data-c="svcf" data-v="${i}" data-k="rate" value="${s.rate}"></td>
  <td><select data-c="svcf" data-v="${i}" data-k="unit"><option value="$" ${s.unit==='$'?'selected':''}>$1</option><option value="L" ${s.unit==='L'?'selected':''}>litre</option><option value="B" ${s.unit==='B'?'selected':''}>barrel</option></select></td><td><input style="width:70px" inputmode="decimal" data-c="svcf" data-v="${i}" data-k="lprice" value="${s.lprice}"></td>
  <td><select data-c="svcf" data-v="${i}" data-k="mode"><option value="none" ${s.mode==='none'?'selected':''}>Pay at station</option><option value="appt" ${s.mode==='appt'?'selected':''}>Book a time</option><option value="order" ${s.mode==='order'?'selected':''}>Order to home</option></select></td>
- <td><input style="width:64px" inputmode="numeric" data-c="svcf" data-v="${i}" data-k="slot" value="${s.slot}"></td><td><input style="width:64px" inputmode="numeric" data-c="svcf" data-v="${i}" data-k="cap" value="${s.cap}"></td><td><button class="btn r sm" data-a="sdel" data-v="${i}">×</button></td></tr>`).join('')}</tbody></table></div>
- <button class="btn o" style="margin-top:8px" data-a="sadd">+ Add service</button></div>
+ <td><input style="width:64px" inputmode="numeric" data-c="svcf" data-v="${i}" data-k="slot" value="${s.slot}"></td><td><input style="width:64px" inputmode="numeric" data-c="svcf" data-v="${i}" data-k="cap" value="${s.cap}"></td><td><input type="checkbox" style="width:20px;min-height:0" data-c="svcf" data-v="${i}" data-k="vis" ${s.off?'':'checked'}></td><td><button class="btn r sm" data-a="sdel" data-v="${i}">×</button></td></tr>`).join('')}</tbody></table></div>
+ <p class="xs mut">Untick "Visible" to hide a service from clients and staff (for example while oil change is not available).</p>
+ <button class="btn o" style="margin-top:8px" data-a="sadd">+ Add service</button>
+ ${st.services.map((s,i)=>s.mode==='appt'?`<h3 style="margin-top:18px">${esc(s.en)} – vehicle types and time each one takes</h3><div class="scroll"><table><thead><tr><th>Type</th><th>Arabic</th><th class="num">Minutes</th><th></th></tr></thead><tbody>${vtypes(s).map((x,j)=>`<tr><td><input data-c="vtf" data-v="${i}|${j}" data-k="en" value="${esc(x.en)}"></td><td><input dir="rtl" data-c="vtf" data-v="${i}|${j}" data-k="ar" value="${esc(x.ar||'')}"></td><td><input style="width:80px;text-align:end" inputmode="numeric" data-c="vtf" data-v="${i}|${j}" data-k="min" value="${x.min}"></td><td><button class="btn r sm" data-a="vtdel" data-v="${i}|${j}">×</button></td></tr>`).join('')}</tbody></table></div><button class="btn o sm" style="margin-top:6px" data-a="vtadd" data-v="${i}">+ Add vehicle type</button>`:'').join('')}</div>
  <div class="card"><h3>Vouchers</h3><p class="xs mut">"Points from" decides which wallet pays.</p><div class="scroll"><table><thead><tr><th>Name</th><th>Arabic</th><th>Type</th><th>Value</th><th>Cost (pts)</th><th>Points from</th><th>On</th><th></th></tr></thead><tbody>
  ${st.vouchers.map((v,i)=>`<tr><td><input style="min-width:130px" data-c="vf" data-v="${i}" data-k="en" value="${esc(v.en)}"></td><td><input dir="rtl" style="min-width:130px" data-c="vf" data-v="${i}" data-k="ar" value="${esc(v.ar)}"></td>
  <td><select data-c="vf" data-v="${i}" data-k="type">${Object.entries(VT).map(([k,l])=>`<option value="${k}" ${v.type===k?'selected':''}>${l}</option>`).join('')}</select></td>
@@ -670,8 +692,9 @@ function impPlan(){const im=U.imp,m=im.map;let upd=0,add=0,skip=0;const byRef=ne
 function parseCSV(t){const rows=[];let row=[],cell='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'&&t[i+1]=='"'){cell+='"';i++}else if(ch=='"')q=false;else cell+=ch}else if(ch=='"')q=true;else if(ch==','||ch==';'){row.push(cell);cell=''}else if(ch=='\n'){row.push(cell);rows.push(row);row=[];cell=''}else if(ch!='\r')cell+=ch}if(cell||row.length){row.push(cell);rows.push(row)}
  const h=rows.shift()||[];return rows.filter(r=>r.some(x=>x!=='')).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
 function detect(heads){const f=re=>heads.find(h=>re.test(h))||'';return{ref:f(/barcode|باركود/i)||f(/internal ref|default.?code|reference/i),name:f(/^name$|product name|display name|^product$|اسم|منتج/i)||f(/name/i),qty:f(/on hand|qty|quantity|stock|كمية/i),price:f(/sales? price|list price|price|سعر/i),cat:f(/categ|فئة|صنف/i)}}
+function litFromAmt(a){const s=svcOf(U.ff);if(!s||!s.lprice||!a)return 0;const usd=U.fcur==='LBP'?a/rateOf('station'):a;return Math.round(usd/s.lprice*100)/100}
 function autoAmt(L){const s=svcOf(U.ff);if(!s||!s.lprice||!L)return '';const usd=L*s.lprice;return U.fcur==='LBP'?String(lbpR(usd*rateOf('station'))):usd.toFixed(2)}
-function grabF(){for(const[id,k]of[['fp','fp'],['fn','fn'],['fd','fd'],['fl','fl'],['fa','fa']]){const e=$('#'+id);if(e)U[k]=e.value}}
+function grabF(){for(const[id,k]of[['fp','fp'],['fn','fn'],['fd','fd'],['fl','fl'],['fa','fa'],['fnote','fnote']]){const e=$('#'+id);if(e)U[k]=e.value}}
 function grab(){for(const[id,k]of[['cn','cn'],['cp','cp'],['addr','addr'],['note','note'],['car','car'],['mn','mn'],['mp','mp'],['sa','sa'],['st','st']]){const e=$('#'+id);if(e)U[k]=e.value}}
 
 /* ---------- ACTIONS ---------- */
@@ -709,7 +732,7 @@ const A={
  aday:v=>{grab();U.ad=v;U.at=null;render()},atime:v=>{grab();U.at=v;render()},
  bar:v=>{grab();U.bar=Math.max(1,Math.min(50,U.bar+(+v)));render()},
  sreq:v=>{grab();const s=svcOf(v);if(!me()&&s.mode==='order'){U.cn=U.mn;U.cp=U.mp}const c=ensureMe();if(!c)return;const o={id:uid(),no:newNo(),t:Date.now(),kind:'station',svc:v,phone:c.phone,name:c.name,items:[],sub:0,disc:0,fee:0,total:0,pay:'Cash',mode:s.mode==='order'?'delivery':'pickup',address:'',note:$('#sn')?.value||'',status:'new'};
-  if(s.mode==='appt'){if(!U.at)return toast(tx('Choose a time','اختر الساعة'));if(slotsFor(U.ad,s).find(x=>x.t===U.at)?.full)return toast(tx('This time was just taken','هذا الموعد محجوز'));o.appt={d:U.ad,t:U.at};o.car=U.car||''}
+  if(s.mode==='appt'){if(!U.at)return toast(tx('Choose a time','اختر الساعة'));const ty=vtypes(s),x=ty[Math.min(U.vt||0,ty.length-1)],dur=+x.min||s.slot;if(slotsFor(U.ad,s,dur).find(y=>y.t===U.at)?.full)return toast(tx('This time was just taken','هذا الموعد محجوز'));o.appt={d:U.ad,t:U.at,dur,type:x.en,typeAr:x.ar||x.en};o.car=U.car||''}
   else{const w=where('z');if(!(U.mn||'').trim())return toast(tx('Write the name of the person','اكتب اسم المستلم'));if(!w.ok)return toast(w.msg);
    o.name=U.mn.trim();const ph=normPhone(U.mp);if(ph.length>=10&&ph!==o.phone)o.recvPhone=ph;o.place=w.label;o.loc=w.loc||null;o.mapLink=w.link||'';o.address=U.sa||'';o.barrels=U.bar;o.liters=U.bar*S.settings.barrelL;o.when=U.st||'';if(s.lprice)o.total=o.sub=Math.round(o.liters*s.lprice*100)/100}
   const vc=$('#svc-v')?.value;if(vc){const x=c.vouchers.find(y=>y.code===vc);if(x){x.used=true;o.voucher=x.code;o.vn=x.en}}
@@ -721,13 +744,15 @@ const A={
  theme:v=>{S.settings.theme=v;save();render()},
  ot:v=>{U.ot=v;U.msg=null;render()},of:v=>{U.of=v;render()},rr:v=>{U.rr=v;render()},oad:v=>{U.oad=v;render()},
  advdebt:v=>{const o=S.orders.find(x=>x.id===v);if(!o.total)return toast('Write the final amount first');o.status='done';o.doneAt=Date.now();o.by=S.me||'';o.pay='Credit';const c=cust(o.phone,o.name);led(c,'debt',o.total,o.kind==='market'?'I Market #'+o.no:(svcOf(o.svc)?.ar||svcOf(o.svc)?.en)+' #'+o.no,{ref:o.no,pts:ptsFor(o),wallet:o.kind==='market'?'market':'station',acct:o.kind==='market'?'market':'station',liters:o.liters||0});o.pointsAwarded=true;o.ptsEarned=0;save();render();toast('Saved as debt – points come when it is paid')},
+ noshow:v=>{const o=S.orders.find(x=>x.id===v);if(!o)return;const c=cust(o.phone,o.name),n=Math.max(0,num(S.settings.noShowPts)),d=Math.min(n,c.pts.station||0);c.pts.station=(c.pts.station||0)-d;c.noShows=(c.noShows||0)+1;o.status='noshow';o.penalty=d;o.doneAt=Date.now();o.by=S.me||'';save();render();toast(`${d} points deducted – tap Notify to tell the client`)},
+ vtype:v=>{grab();U.vt=+v;U.at=null;render()},
  adv:v=>{const o=S.orders.find(x=>x.id===v),f=flow(o),n=f[f.indexOf(o.status)+1];if(!n)return;if(n==='done'&&o.kind==='station'&&!o.total)return toast('Write the final amount first');o.status=n;if(n==='done'){o.doneAt=Date.now();o.by=S.me||'';award(o)};save();render();toast('Tap Notify to tell the customer on WhatsApp')},
  cancel:v=>{const o=S.orders.find(x=>x.id===v);o.status='cancelled';if(isOwner())o.items.forEach(i=>{const p=S.products.find(x=>x.id===i.id);if(p)p.qty+=i.q});if(o.voucher){const c=S.customers[o.phone];const x=c&&c.vouchers.find(y=>y.code===o.voucher);if(x)x.used=false}save();render()},
  nord:()=>{const p=normPhone($('#np').value),n=$('#nn').value.trim(),k=$('#nk').value,z=S.settings.zones[+$('#nz').value],t=num($('#nt').value),b=Math.round(num($('#nb').value));if(p.length<10)return toast('Phone number is needed');const c=cust(p,n);
   const isM=k.startsWith('market');const o={id:uid(),no:newNo(),t:Date.now(),kind:isM?'market':'station',svc:isM?null:k,phone:p,name:c.name||n,items:[],sub:t,disc:0,fee:0,feeLBP:z&&k==='market'?z.fee:0,total:t,pay:'Cash',mode:k==='market-p'?'pickup':'delivery',place:z?z.en:'',address:'',note:$('#nd').value,status:'new'};
   if(b){o.barrels=b;o.liters=b*S.settings.barrelL}S.orders.unshift(o);save();render();toast('Order saved')},
  obook:()=>{const p=normPhone($('#bp').value),n=$('#bn').value.trim(),sv=$('#bs').value,t=$('#bt').value;if(p.length<10||!t)return toast('Phone and time are needed');const c=cust(p,n);
-  S.orders.unshift({id:uid(),no:newNo(),t:Date.now(),kind:'station',svc:sv,phone:p,name:c.name||n,items:[],sub:0,disc:0,fee:0,total:0,pay:'Cash',mode:'pickup',address:'',note:'',car:$('#bc').value,appt:{d:U.oad,t},status:'confirmed'});save();render();toast('Booking saved')},
+  S.orders.unshift({id:uid(),no:newNo(),t:Date.now(),kind:'station',svc:sv,phone:p,name:c.name||n,items:[],sub:0,disc:0,fee:0,total:0,pay:'Cash',mode:'pickup',address:'',note:'',car:$('#bc').value,appt:(()=>{const[ty,mn]=String($('#bty')?.value||'Car|30').split('|');const sv=svcOf($('#bs').value),x=sv&&vtypes(sv).find(z=>z.en===ty);return{d:U.oad,t,dur:+mn||30,type:ty,typeAr:x?.ar||ty}})(),status:'confirmed'});save();render();toast('Booking saved')},
  sale:()=>{const p=normPhone($('#sp').value),n=$('#sn2').value.trim(),w=$('#ss').value,amt0=num($('#sa2').value),scur=$('#scur').value,amt=toUSD(amt0,scur,w==='market'?'market':'station'),Lq=num($('#sl2').value),pay=$('#spay').value;const staff='';
   if(p.length<10||!amt)return toast('Phone and amount are needed');const c=cust(p,n);const s=svcOf(w);
   const o={id:uid(),no:newNo(),t:Date.now(),doneAt:Date.now(),kind:w==='market'?'market':'station',svc:w==='market'?null:w,phone:p,name:c.name||n,items:[],sub:amt,disc:0,fee:0,total:amt,pay,staff,mode:'pickup',address:'',note:'Counter sale',status:'done',by:S.me||''};
@@ -746,10 +771,13 @@ const A={
  stmtopen:v=>{U.sp=U.sp===v?null:v;render()},
  qled:v=>{const A=U.dacct||'station',p=normPhone($('#qp').value),n=$('#qn').value.trim(),a=num($('#qa').value),qc=$('#qc').value,w=$('#qw').value.trim(),k=$('#qk').value,lq=num($('#ql')?.value),dr=$('#qd').value.trim();if(p.length<10||!a)return toast('Phone and amount are needed');const c=cust(p,n);if(v==='debt'&&c.group&&!dr)return toast('Write the driver name');const kn=k==='market'?'I Market':(svcOf(k)?.ar||svcOf(k)?.en);const e=v==='debt'?led(c,'debt',a,[kn,w].filter(Boolean).join(' – '),{acct:A,cur:qc,pts:ptsAmt(k,toUSD(a,qc,A)),wallet:A,liters:lq||0,fuel:k,driver:dr}):led(c,'pay',a,w,{acct:A,cur:qc});U.qmsg={phone:p,name:c.name||n,text:v==='debt'&&quiet(c)?'':ledMsg(c,e)};save();render()},
  spin:()=>{if(!isStaff()&&!isOrderStaff())return;if($('#spin').value===String(S.settings.staffPin)||(isOwner()&&$('#spin').value===String(S.settings.pin))){U.sok=true;render()}else toast(tx('Wrong PIN','رمز خاطئ'))},
- ffuel:v=>{grabF();U.ff=v;U.fa=autoAmt(num(U.fl))||U.fa;render()},
- fcur:v=>{grabF();U.fcur=v;U.fa=autoAmt(num(U.fl))||'';render()},
- fsave:()=>{grabF();const p=normPhone(U.fp),n=(U.fn||'').trim(),lq=num(U.fl),a=num(U.fa),s=svcOf(U.ff),cur=U.fcur==='LBP'?'LBP':'USD',usd=toUSD(a,cur,'station');if(p.length<10)return toast(tx('Write the client phone','اكتب هاتف الزبون'));if(!a)return toast(tx('Write the amount','اكتب المبلغ'));
-  const c=cust(p,n);if(!c.name&&!n)return toast(tx('Write the client name','اكتب اسم الزبون'));if(n&&!c.name)c.name=n;const dr=(U.fd||'').trim();if(c.group&&!dr)return toast(tx('Write the driver name','اكتب اسم السائق'));
+ ffuel:v=>{grabF();U.ff=v;render()},
+ fcur:v=>{grabF();U.fcur=v;U.fa='';render()},
+ fmode:v=>{grabF();U.fmode=v;U.flast=null;render()},
+ fsave:()=>{grabF();const p=normPhone(U.fp),n=(U.fn||'').trim(),a=num(U.fa),lq=litFromAmt(a),s=svcOf(U.ff),cur=U.fcur==='LBP'?'LBP':'USD',usd=toUSD(a,cur,'station');if(p.length<10)return toast(tx('Write the client phone','اكتب هاتف الزبون'));if(!a)return toast(tx('Write the amount','اكتب المبلغ'));
+  const c=cust(p,n);if(!c.name&&!n)return toast(tx('Write the client name','اكتب اسم الزبون'));if(n&&!c.name)c.name=n;
+  if(U.fmode==='pay'){const e=led(c,'pay',a,(U.fnote||'').trim(),{acct:'station',cur});U.flast={phone:p,id:e.id};U.fp='';U.fn='';U.fa='';U.fnote='';save();render();scrollTo(0,0);return}
+  const dr=(U.fd||'').trim();if(c.group&&!dr)return toast(tx('Write the driver name','اكتب اسم السائق'));
   const o={id:uid(),no:newNo(),t:Date.now(),doneAt:Date.now(),kind:'station',svc:U.ff,phone:p,name:c.name,items:[],sub:usd,disc:0,fee:0,total:usd,pay:'Credit',mode:'pickup',address:'',note:dr?'Driver: '+dr:'Station debt',status:'done',pointsAwarded:true,ptsEarned:0,by:S.me||''};if(s&&s.unit==='B')o.barrels=lq;else o.liters=lq;S.orders.unshift(o);
   const e=led(c,'debt',a,s?.ar||s?.en||'',{acct:'station',cur,pts:ptsFor(o),wallet:'station',liters:lq||0,lprice:s?.lprice||0,fuel:U.ff,driver:dr,ref:o.no});
   U.flast={phone:p,id:e.id};U.fp='';U.fn='';U.fd='';U.fl='';U.fa='';save();render();scrollTo(0,0)},
@@ -760,7 +788,9 @@ const A={
  todebt:v=>{U.ot='debts';U.dq=S.customers[v].name||v;U.sp=v;render();scrollTo(0,0)},
  sback:()=>{if(U.q.trim()||U.dept){U.q='';U.dept=null;render();scrollTo(0,0)}else go('home')},
  vuse:v=>{const[p,code]=v.split('|');const x=S.customers[p].vouchers.find(y=>y.code===code);if(x)x.used=true;save();render()},
- sadd:()=>{S.settings.services.push({id:'s'+uid(),en:'New service',ar:'',rate:1,unit:'$',lprice:0,mode:'appt',slot:30,cap:1});save();render()},sdel:v=>{S.settings.services.splice(+v,1);save();render()},
+ vtadd:v=>{const s=S.settings.services[+v];s.types=vtypes(s).concat([{en:'Bus',ar:'باص',min:40}]);save();render()},
+ vtdel:v=>{const[i,j]=v.split('|').map(Number),s=S.settings.services[i];const t=vtypes(s).slice();if(t.length<=1)return toast('Keep at least one type');t.splice(j,1);s.types=t;save();render()},
+ sadd:()=>{S.settings.services.push({id:'s'+uid(),en:'New service',ar:'',rate:1,unit:'$',lprice:0,mode:'appt',slot:30,cap:1,types:[{en:'Car',ar:'سيارة',min:30}]});save();render()},sdel:v=>{S.settings.services.splice(+v,1);save();render()},
  vadd:()=>{S.settings.vouchers.push({id:'v'+uid(),en:'New voucher',ar:'',type:'amount',value:10,cost:250,wallet:'market',on:true});save();render()},vdel:v=>{S.settings.vouchers.splice(+v,1);save();render()},
  zadd:()=>{S.settings.zones.push({en:'New village',ar:'',fee:300000});save();render()},zdel:v=>{S.settings.zones.splice(+v,1);save();render()},
  rst:()=>{U.rst=true;render()},rstno:()=>{U.rst=false;render()},
@@ -775,7 +805,7 @@ const refocus=id=>{const x=$('#'+id);if(x){x.focus();try{x.setSelectionRange(x.v
 document.addEventListener('click',e=>{const mk=e.target.closest('[data-mark]');if(mk){const[ph,ac]=mk.dataset.mark.split('|');const c=S.customers[ph];if(c){c['rem_'+(ac||'station')]=Date.now();U.remOpen=true;save();setTimeout(render,600)}return}
  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const f=A[t.dataset.a];if(f){e.preventDefault();f(t.dataset.v,t)}});
 document.addEventListener('input',e=>{const t=e.target;U.dirty=true;clearTimeout(U.tq);
- if(t.id==='fl'){if($('#fa'))$('#fa').value=autoAmt(num(t.value))}
+ if(t.id==='fa'&&$('#flit')){$('#flit').textContent=litFromAmt(num(t.value))||'—'}
  if(t.id==='q'){U.q=t.value;U.lim=40;U.tq=setTimeout(()=>{render();refocus('q')},250)}
  else if(t.id==='pq'){U.pq=t.value;U.pp=50;U.tq=setTimeout(()=>{render();refocus('pq')},350)}
  else if(t.id==='dq'){U.dq=t.value;U.tq=setTimeout(()=>{render();refocus('dq')},350)}
@@ -797,6 +827,8 @@ document.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!
  else if(c==='shoploc'){const l=parseLoc(val);if(l){st.shop=l;save();toast('Shop location saved')}else toast('Could not read that location')}
  else if(c==='closed'){const i=+v;st.closed=val?[...new Set([...st.closed,i])]:st.closed.filter(x=>x!==i);save()}
  else if(c==='zf'){st.zones[+v][k]=k==='fee'?num(val):val;save();toast('Saved')}
+ else if(c==='vtf'){const[a,b]=v.split('|').map(Number),s=st.services[a];s.types=vtypes(s).map(x=>({...x}));s.types[b][k]=k==='min'?Math.max(5,Math.round(num(val))):String(val);save();toast('Saved')}
+ else if(c==='svcf'&&k==='vis'){st.services[+v].off=!val;save();toast(val?'Service visible':'Service hidden from clients and staff')}
  else if(c==='svcf'){const s=st.services[+v];s[k]=['rate','lprice','slot','cap'].includes(k)?Math.max(0,num(val)):val;if(k==='slot'&&s.slot<5)s.slot=5;if(k==='cap'&&s.cap<1)s.cap=1;save();toast('Saved')}
  else if(c==='vf'){const x=st.vouchers[+v];x[k]=k==='value'||k==='cost'?num(val):val;save();toast('Saved')}
  else if(c==='map'){U.imp.map[v]=val;render()}else if(c==='iopt'){U.imp[v]=val;render()}
@@ -820,8 +852,9 @@ function fixC(c){c.pts=c.pts||{market:0,station:0};c.vouchers=c.vouchers||[];c.l
  const applyCfg=d=>{cfgExists=d.exists;if(d.exists){S.settings={...DEF().settings,...d.data()};synced['config/main']=J(S.settings)}migrate();if(!cfgExists&&isOwner())save()};
  try{applyCfg(await db.doc('config/main').get())}catch(e){console.warn(e)}
  db.doc('config/main').onSnapshot(d=>{applyCfg(d);softRender()},e=>console.warn(e));
+ db.collection('busy').where('d','>=',dk(Date.now())).onSnapshot(q=>{S.busy=q.docs.map(d=>{const x=d.data();x.id=d.id;synced['busy/'+d.id]=J({svc:x.svc,d:x.d,t:x.t,dur:x.dur,st:x.st});return x});softRender()},e=>console.warn(e));
  db.doc('config/catalog').onSnapshot(d=>{const x=d.exists&&d.data();if(x&&x.items&&x.items.length){S.products=x.items;S.lastImport=x.at||0;synced['config/catalog']=J({items:S.products,at:S.lastImport})}else if(isOwner())save();softRender()},e=>console.warn(e));
- auth.onAuthStateChanged(u=>{unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];S.customers={};S.orders=[];Object.keys(synced).forEach(k=>{if(!k.startsWith('config/'))delete synced[k]});
+ auth.onAuthStateChanged(u=>{unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];S.customers={};S.orders=[];Object.keys(synced).forEach(k=>{if(!k.startsWith('config/')&&!k.startsWith('busy/'))delete synced[k]});
   S.me=u&&u.email?u.email.split('.e')[0]:null;authReady=true;
   if(!S.me){render();return}
   if(!cfgExists&&isOwner())save();
