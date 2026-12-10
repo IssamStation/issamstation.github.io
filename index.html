@@ -428,11 +428,14 @@ function loginCard(){return `<div class="pad"><div class="card"><h3>${tx('Welcom
 function openDays(){const st=S.settings,out=[];for(let i=0;out.length<st.ahead&&i<60;i++){const d=new Date();d.setDate(d.getDate()+i);if(!st.closed.includes(d.getDay()))out.push(dk(d))}return out}
 const toMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const fromMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-function slotsFor(d,s,dur){const st=S.settings,op=toMin(st.open),cl=toMin(st.close),step=Math.max(5,s.slot||30);dur=dur||step;const out=[],now=new Date();
+function slotsFor(d,s,dur){const st=S.settings,op=toMin(st.open),cl=toMin(st.close),step=Math.max(5,s.slot||30);dur=Math.max(5,dur||step);const out=[],now=new Date(),cap=s.cap||1;
  const seen=new Set(),bk=[];(S.busy||[]).concat(S.orders.filter(o=>o.appt).map(o=>({id:o.id,svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur,st:o.status}))).forEach(b=>{if(seen.has(b.id))return;seen.add(b.id);if(b.svc===s.id&&b.d===d&&!['cancelled','noshow'].includes(b.st)){const a=toMin(b.t);bk.push([a,a+(b.dur||step)])}});
- for(let m=op;m+dur<=cl;m+=step){const past=d===dk(now)&&m<=now.getHours()*60+now.getMinutes()+30;
-  const pts=[m,...bk.map(b=>b[0]).filter(x=>x>m&&x<m+dur)];const most=Math.max(0,...pts.map(x=>bk.filter(b=>b[0]<=x&&x<b[1]).length));
-  out.push({t:fromMin(m),full:past||most>=(s.cap||1)})}return out}
+ let m=op;if(d===dk(now)){const nm=now.getHours()*60+now.getMinutes()+30;if(nm>m)m=Math.ceil(nm/10)*10}
+ let guard=0;while(m+dur<=cl&&guard++<500){const ov=bk.filter(b=>b[0]<m+dur&&b[1]>m);
+  const pts=[m,...ov.map(b=>b[0]).filter(x=>x>m)];const most=Math.max(0,...pts.map(x=>ov.filter(b=>b[0]<=x&&x<b[1]).length));
+  if(most<cap){out.push({t:fromMin(m),full:false});m+=dur}
+  else{const nx=Math.min(...ov.map(b=>b[1]).filter(e=>e>m));m=isFinite(nx)?nx:m+5}}
+ return out}
 const vtypes=s=>(s.types&&s.types.length?s.types:[{en:'Car',ar:'سيارة',min:s.slot||30}]);
 const unitTx=s=>s.unit==='L'?tx('litre','ليتر'):s.unit==='B'?tx('barrel','برميل'):'$1';
 function svcCard(s){const c=me(),open=U.svc===s.id;
@@ -443,8 +446,8 @@ function svcCard(s){const c=me(),open=U.svc===s.id;
  const close=`<button class="btn o full" style="margin-top:8px" data-a="svc" data-v="">${tx('Close','إغلاق')}</button>`;
  if(s.mode==='appt'){const days=openDays();if(!U.ad||!days.includes(U.ad))U.ad=days[0];const ty0=vtypes(s),sl=slotsFor(U.ad,s,+ty0[Math.min(U.vt||0,ty0.length-1)].min);
   const ty=vtypes(s),vt=Math.min(U.vt||0,ty.length-1),dur=+ty[vt].min||s.slot;
-  return `<div class="card">${head}${ty.length>1?`<label>${tx('Vehicle type','نوع المركبة')}</label><div class="seg" style="flex-wrap:wrap">${ty.map((x,i)=>`<button class="${i===vt?'on':''}" data-a="vtype" data-v="${i}">${esc(tx(x.en,x.ar||x.en))} · ${x.min} ${tx('min','د')}</button>`).join('')}</div>`:''}<label>${tx('Day','اليوم')}</label><div class="chips" style="padding:0 0 4px">${days.map(d=>`<button class="${U.ad===d?'on':''}" data-a="aday" data-v="${d}">${dLabel(d,AR())}</button>`).join('')}</div>
-  <label>${tx('Time','الساعة')}</label>${sl.some(x=>!x.full)?`<div class="slots" dir="ltr">${sl.map(x=>`<button class="${U.at===x.t?'on':''}" data-a="atime" data-v="${x.t}" ${x.full?'disabled':''}>${x.t}</button>`).join('')}</div>`:`<p class="mut">${tx('No free times this day.','لا مواعيد متاحة في هذا اليوم.')}</p>`}
+  return `<div class="card">${head}${ty.length>1?`<label for="vts">${tx('1. Choose the vehicle type','١. اختر نوع المركبة')}</label><select id="vts" data-c="vtsel">${ty.map((x,i)=>`<option value="${i}" ${i===vt?'selected':''}>${esc(tx(x.en,x.ar||x.en))} – ${x.min} ${tx('min','دقيقة')}</option>`).join('')}</select>`:''}<label>${tx('Day','اليوم')}</label><div class="chips" style="padding:0 0 4px">${days.map(d=>`<button class="${U.ad===d?'on':''}" data-a="aday" data-v="${d}">${dLabel(d,AR())}</button>`).join('')}</div>
+  <label>${ty.length>1?tx('2. Choose a free time','٢. اختر الساعة المتاحة'):tx('Time','الساعة')}</label>${sl.some(x=>!x.full)?`<div class="slots" dir="ltr">${sl.map(x=>`<button class="${U.at===x.t?'on':''}" data-a="atime" data-v="${x.t}" ${x.full?'disabled':''}>${x.t}</button>`).join('')}</div>`:`<p class="mut">${tx('No free times this day.','لا مواعيد متاحة في هذا اليوم.')}</p>`}
   ${me()?'':signPrompt()}
   <label for="car">${tx('Your car (model and colour)','سيارتك (النوع واللون)')}</label><input id="car" value="${esc(U.car||'')}">${vsel}
   <label for="sn">${tx('Note','ملاحظة')}</label><input id="sn"><div style="height:14px"></div>
@@ -764,7 +767,7 @@ const A={
  aday:v=>{grab();U.ad=v;U.at=null;render()},atime:v=>{grab();U.at=v;render()},
  bar:v=>{grab();U.bar=Math.max(1,Math.min(50,U.bar+(+v)));render()},
  sreq:v=>{grab();const s=svcOf(v);if(!me()&&s.mode==='order'){U.cn=U.mn;U.cp=U.mp}const c=ensureMe();if(!c)return;const o={id:uid(),no:newNo(),t:Date.now(),kind:'station',svc:v,phone:c.phone,name:c.name,items:[],sub:0,disc:0,fee:0,total:0,pay:'Cash',mode:s.mode==='order'?'delivery':'pickup',address:'',note:$('#sn')?.value||'',status:'new'};
-  if(s.mode==='appt'){if(!U.at)return toast(tx('Choose a time','اختر الساعة'));const ty=vtypes(s),x=ty[Math.min(U.vt||0,ty.length-1)],dur=+x.min||s.slot;if(slotsFor(U.ad,s,dur).find(y=>y.t===U.at)?.full)return toast(tx('This time was just taken','هذا الموعد محجوز'));o.appt={d:U.ad,t:U.at,dur,type:x.en,typeAr:x.ar||x.en};o.car=U.car||''}
+  if(s.mode==='appt'){if(!U.at)return toast(tx('Choose a time','اختر الساعة'));const ty=vtypes(s),x=ty[Math.min(U.vt||0,ty.length-1)],dur=+x.min||s.slot;if(!slotsFor(U.ad,s,dur).some(y=>y.t===U.at&&!y.full))return toast(tx('This time was just taken','هذا الموعد محجوز'));o.appt={d:U.ad,t:U.at,dur,type:x.en,typeAr:x.ar||x.en};o.car=U.car||''}
   else{const w=where('z');if(!(U.mn||'').trim())return toast(tx('Write the name of the person','اكتب اسم المستلم'));if(!w.ok)return toast(w.msg);
    o.name=U.mn.trim();const ph=normPhone(U.mp);if(ph.length>=10&&ph!==o.phone)o.recvPhone=ph;o.place=w.label;o.loc=w.loc||null;o.mapLink=w.link||'';o.address=U.sa||'';o.barrels=U.bar;o.liters=U.bar*S.settings.barrelL;o.when=U.st||'';if(s.lprice)o.total=o.sub=Math.round(o.liters*s.lprice*100)/100}
   const vc=$('#svc-v')?.value;if(vc){const x=c.vouchers.find(y=>y.code===vc);if(x){x.used=true;o.voucher=x.code;o.vn=x.en}}
@@ -865,6 +868,7 @@ document.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!
  else if(c==='shoploc'){const l=parseLoc(val);if(l){st.shop=l;save();toast('Shop location saved')}else toast('Could not read that location')}
  else if(c==='closed'){const i=+v;st.closed=val?[...new Set([...st.closed,i])]:st.closed.filter(x=>x!==i);save()}
  else if(c==='zf'){st.zones[+v][k]=k==='fee'?num(val):val;save();toast('Saved')}
+ else if(c==='vtsel'){try{grab()}catch(e){}U.vt=+val;U.at=null;render()}
  else if(c==='vtf'){const[a,b]=v.split('|').map(Number),s=st.services[a];s.types=vtypes(s).map(x=>({...x}));s.types[b][k]=k==='min'?Math.max(5,Math.round(num(val))):String(val);save();toast('Saved')}
  else if(c==='svcf'&&k==='vis'){st.services[+v].off=!val;save();toast(val?'Service visible':'Service hidden from clients and staff')}
  else if(c==='svcf'){const s=st.services[+v];s[k]=['rate','lprice','slot','cap'].includes(k)?Math.max(0,num(val)):val;if(k==='slot'&&s.slot<5)s.slot=5;if(k==='cap'&&s.cap<1)s.cap=1;save();toast('Saved')}
