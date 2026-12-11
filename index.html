@@ -430,11 +430,13 @@ const toMin=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const fromMin=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 function slotsFor(d,s,dur){const st=S.settings,op=toMin(st.open),cl=toMin(st.close),step=Math.max(5,s.slot||30);dur=Math.max(5,dur||step);const out=[],now=new Date(),cap=s.cap||1;
  const seen=new Set(),bk=[];(S.busy||[]).concat(S.orders.filter(o=>o.appt).map(o=>({id:o.id,svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur,st:o.status}))).forEach(b=>{if(seen.has(b.id))return;seen.add(b.id);if(b.svc===s.id&&b.d===d&&!['cancelled','noshow'].includes(b.st)){const a=toMin(b.t);bk.push([a,a+(b.dur||step)])}});
- let m=op;if(d===dk(now)){const nm=now.getHours()*60+now.getMinutes()+30;if(nm>m)m=Math.ceil(nm/10)*10}
- let guard=0;while(m+dur<=cl&&guard++<500){const ov=bk.filter(b=>b[0]<m+dur&&b[1]>m);
-  const pts=[m,...ov.map(b=>b[0]).filter(x=>x>m)];const most=Math.max(0,...pts.map(x=>ov.filter(b=>b[0]<=x&&x<b[1]).length));
-  if(most<cap){out.push({t:fromMin(m),full:false});m+=dur}
-  else{const nx=Math.min(...ov.map(b=>b[1]).filter(e=>e>m));m=isFinite(nx)?nx:m+5}}
+ const nowM=d===dk(now)?now.getHours()*60+now.getMinutes()+30:-1;
+ const load=(a,e)=>{const ov=bk.filter(b=>b[0]<e&&b[1]>a);return Math.max(0,...[a,...ov.map(b=>b[0]).filter(x=>x>a)].map(x=>ov.filter(b=>b[0]<=x&&x<b[1]).length))};
+ let m=op,g=0;while(m+step<=cl+0&&m<cl&&g++<500){
+  const cov=bk.filter(b=>b[0]<=m&&m<b[1]);
+  if(cov.length>=cap){m=Math.min(...cov.map(b=>b[1]));continue}   // time taken: the next time starts when that wash ends
+  if(m>nowM)out.push({t:fromMin(m),full:m+dur>cl||load(m,m+dur)>=cap});
+  const ns=bk.map(b=>b[0]).filter(x=>x>m&&x<m+step);m=ns.length?Math.min(...ns):m+step}
  return out}
 const vtypes=s=>(s.types&&s.types.length?s.types:[{en:'Car',ar:'سيارة',min:s.slot||30}]);
 const unitTx=s=>s.unit==='L'?tx('litre','ليتر'):s.unit==='B'?tx('barrel','برميل'):'$1';
