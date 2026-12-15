@@ -770,7 +770,7 @@ function render(){applyTheme();U.dirty=false;deferred=false;if(TEST){document.bo
  if(U.v==='owner'&&isOwner()){document.documentElement.dir='ltr';$('#app').innerHTML=owner();afterRender();return}
  if(U.v==='owner')U.v='home';
  document.documentElement.dir=AR()?'rtl':'ltr';document.documentElement.lang=S.lang;
- if(STAFFAPP&&S.me&&!U.sInit&&U.v==='home'&&(isStaff()||isOrderStaff())){U.sInit=1;U.v=isStaff()?'staff':'orders'}
+ if(STAFFAPP&&S.me&&!U.sInit&&U.v==='home'&&(isStaff()||isOrderStaff())){U.sInit=1;U.v=isStaff()?'staff':'orders';if(isStaff()&&!U.qsDone){U.qsDone=1;try{const q=new URLSearchParams(location.search),m=q.get('m');if(['cash','debt','pay'].includes(m))U.fmode=m;if(q.get('scan')==='1'){U.fmode=U.fmode||'cash';U.scan=typeof Html5Qrcode!=='undefined'}}catch(e){}}}
  if(!S.me){document.documentElement.dir=AR()?'rtl':'ltr';$('#app').innerHTML=`<div class="phone" style="padding-bottom:40px">${authReady||!auth?cWelcome():'<p class="note">'+tx('Loading…','جار التحميل…')+'</p>'}</div>`;return}
  const V={orders:cOrders,staff:cStaff,home:cHome,shop:cShop,basket:cBasket,account:cAccount,station:cStation,sent:cSent,login:cLogin}[U.v]||cHome;
  $('#app').innerHTML=`<div class="phone">${V()}</div>${tabbar()}`;afterRender()}

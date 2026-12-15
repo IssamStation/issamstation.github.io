@@ -28,5 +28,55 @@
    "type": "image/png",
    "purpose": "maskable"
   }
+ ],
+ "shortcuts": [
+  {
+   "name": "بيع نقدي – Cash sale",
+   "short_name": "Cash sale",
+   "url": "/test/staff/?m=cash",
+   "icons": [
+    {
+     "src": "/icons/sc-cash.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "دين – Debt",
+   "short_name": "Debt",
+   "url": "/test/staff/?m=debt",
+   "icons": [
+    {
+     "src": "/icons/sc-debt.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "دفعة – Payment",
+   "short_name": "Payment",
+   "url": "/test/staff/?m=pay",
+   "icons": [
+    {
+     "src": "/icons/sc-pay.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "امسح بطاقة الزبون – Scan card",
+   "short_name": "Scan card",
+   "url": "/test/staff/?scan=1",
+   "icons": [
+    {
+     "src": "/icons/sc-scan.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
  ]
 }
