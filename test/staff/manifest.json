@@ -1,0 +1,32 @@
+{
+ "id": "/test/staff/",
+ "name": "TEST Issam Staff",
+ "short_name": "TEST Staff",
+ "description": "Station staff: debts, payments, cash sales, orders.",
+ "start_url": "/test/staff/",
+ "scope": "/test/staff/",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#141414",
+ "theme_color": "#141414",
+ "lang": "ar",
+ "dir": "auto",
+ "icons": [
+  {
+   "src": "/icons/staff-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/icons/staff-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/icons/staff-mask-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
