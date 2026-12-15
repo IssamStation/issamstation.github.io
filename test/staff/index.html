@@ -159,6 +159,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .staffcard .seg button{min-height:52px;font-size:16px}.staffcard input{min-height:52px;font-size:18px}.staffcard .btn{min-height:56px;font-size:17px}
 #instb{position:fixed;left:12px;right:12px;bottom:72px;z-index:60;max-width:456px;margin:0 auto;background:#141414;color:#f3e7cc;border:1px solid #c9a24a;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 #instb b{display:block;font-size:15px}#instb small{opacity:.8}#instb button{flex:none}
+.savebar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.savebar .btn{width:100%;padding-left:6px;padding-right:6px;white-space:normal;line-height:1.2;font-size:15px;gap:6px}.btn.wa{background:#1f8f4e;color:#fff;border-color:#1f8f4e}.btn.wa svg{fill:#fff}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -571,7 +572,7 @@ function cStaff(){if(!isStaff())return cHome();if(!U.sok){try{const k=localStora
  <label for="fa">${U.fcur==='LBP'?tx('Amount in LBP','المبلغ بالليرة'):tx('Amount in $','المبلغ بالدولار')}</label><input id="fa" inputmode="decimal" value="${esc(U.fa||'')}" style="font-size:22px;font-weight:700">
  ${PAY?`<label for="fnote">${tx('Note (optional)','ملاحظة (اختياري)')}</label><input id="fnote" value="${esc(U.fnote||'')}">`:`<p class="sm" style="margin:8px 0 0">${tx('Litres','الليترات')}: <b id="flit">${litFromAmt(num(U.fa))||'—'}</b></p>`}
  <p class="xs mut" style="margin:6px 0 0">${sv&&sv.lprice?`${tx('Price','السعر')}: ${money(sv.lprice)} / ${tx('litre','ليتر')} · `:''}${tx('Station rate','سعر صرف المحطة')}: ${lbp(rateOf('station'))} / $1</p>
- <div style="height:14px"></div><button class="btn a full" data-a="fsave">${PAY?tx('Save payment','سجّل الدفعة'):CASH?tx('Save sale and give points','سجّل البيع وأضف النقاط'):tx('Save debt','سجّل الدين')}</button></div>
+ <div style="height:14px"></div><div class="savebar"><button class="btn a" data-a="fsave">${PAY?tx('Save payment','سجّل الدفعة'):CASH?tx('Save sale + points','سجّل البيع والنقاط'):tx('Save debt','سجّل الدين')}</button>${c&&c.group&&!CASH?'':`<button class="btn wa" data-a="fsavewa">${IC.wa} ${tx('Save + WhatsApp','سجّل + واتساب')}</button>`}</div></div>
  <h2>${tx('Today at the station','حركة المحطة اليوم')} (${today.length})</h2><div class="row" style="margin-bottom:8px"><span class="badge">${tx('Debts','ديون')}: ${money(tDebt)}</span><span class="badge">${tx('Payments','دفعات')}: ${money(tPay)}</span></div>
  ${Object.keys(lit).length?`<div class="row" style="margin-bottom:8px">${Object.entries(lit).map(([k,v])=>`<span class="badge">${esc(k)}: ${Math.round(v*100)/100} L</span>`).join('')}</div>`:''}
  <div class="card" style="padding:4px 14px">${today.map(x=>`<div class="kv sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${new Date(x.e.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} · <b>${esc(x.c.name)}</b>${x.e.driver?' – '+esc(x.e.driver):''} · ${x.e.type==='pay'?tx('Payment','دفعة'):esc(x.e.note)} · ${esc(byName(x.e.by))} ${x.e.liters?x.e.liters+' L':''}</span><b style="color:${x.e.type==='pay'?'var(--ok)':'var(--ink)'}">${x.e.type==='pay'?'−':'+'}${origShort(x.e)}</b></div>`).join('')||`<p class="mut sm">${tx('Nothing yet today.','لا شيء اليوم بعد.')}</p>`}</div></div>`}
@@ -889,6 +890,10 @@ const A={
   U.flast={phone:p,id:e.id};U.fcash=null;U.fp='';U.fn='';U.fd='';U.fl='';U.fa='';save();render();scrollTo(0,0)},
  scan:()=>{grabF();if(typeof Html5Qrcode==='undefined')return toast(tx('Scanner not available – type the number','الماسح غير متاح – اكتب الرقم'));U.scan=true;render()},
  scanstop:()=>{stopScan();render()},
+ fsavewa:()=>{const b0=U.fcash,f0=U.flast&&U.flast.id;A.fsave();let url='';
+  if(U.fcash&&U.fcash!==b0){const o=S.orders.find(x=>x.id===U.fcash);if(o)url=wa(o.phone,receipt(o))}
+  else if(U.flast&&U.flast.id!==f0){const c=S.customers[U.flast.phone],e=c&&c.ledger.find(x=>x.id===U.flast.id);if(c&&e&&!c.group)url=wa(c.phone,ledMsg(c,e))}
+  if(url){const w=window.open(url,'_blank');if(!w)location.href=url}},
  rcclose:()=>{U.rc=null;render()},
  install:async()=>{if(!INSTP)return;INSTP.prompt();try{await INSTP.userChoice}catch(e){}INSTP=null;instBar()},
  insthide:()=>{try{localStorage.setItem('issam-inst-hide','1')}catch(e){}instBar()},
