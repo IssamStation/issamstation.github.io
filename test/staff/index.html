@@ -257,7 +257,7 @@ function save(){saveLocal();if(!db||!S.me||!auth||!auth.currentUser)return;
  Object.entries(S.customers).forEach(([k,c])=>{if(staff||k===S.me)w('customers/'+k,c)});
  S.orders.forEach(o=>{if(staff||o.phone===S.me){if(!staff&&o.status==='new'&&!synced['orders/'+o.id])ntfyPush(o);w('orders/'+o.id,o);if(o.appt&&(staff||o.status==='new'))w('busy/'+o.id,{svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur||0,st:o.status})}})}
 let deferred=false;
-const APPV='16 Dec, 10:24';
+const APPV='16 Dec, 10:32';
 async function checkUpdate(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.v||j.v===APPV)return;
  const k='issam-upd-'+j.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
  if(!U.dirty){location.reload()}else{toast(tx('New version ready – it opens next time','نسخة جديدة جاهزة – تفتح في المرة القادمة'))}}catch(e){}}
@@ -673,20 +673,25 @@ function dCard(c){const A=U.dacct||'station',open=U.sp===c.phone,now=new Date();
  ${open?`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row"><div><label style="margin-top:0">From</label><input type="date" data-c="sfrom" value="${from}"></div><div><label style="margin-top:0">To</label><input type="date" data-c="sto" value="${to}"></div></div>
   <div dir="rtl" style="background:var(--soft);border-radius:10px;padding:10px 12px;white-space:pre-wrap;font-size:14px;margin-top:10px">${esc(stmtText(c,from,to,A))}</div>
   <a class="btn a" style="margin-top:10px" href="${wa(c.phone,stmtText(c,from,to,A))}" target="_blank" rel="noopener">${IC.wa} Send ${ACN[A][0]} statement${c.group?' to the group':''}</a></div>`:''}</div>`}
-function remAll(c){const a=dueOf(c,'station'),b=dueOf(c,'market'),t=a+b,d=fdt(Date.now());
+const remAsAt=()=>U.ras||dk(new Date());const remTs=()=>new Date(remAsAt()+'T23:59:59').getTime();
+const dueAt=(c,ac,ts)=>Math.round((c.ledger||[]).filter(e=>(e.acct||'station')===ac&&e.t<=ts).reduce((a,e)=>a+(e.type==='debt'?e.amt:-e.amt),0)*100)/100;
+function remAll(c){const ts=remTs(),a=dueAt(c,'station',ts),b=dueAt(c,'market',ts),t=a+b,d=new Date(ts).toLocaleDateString('en-GB');
  const en=a>0.009&&b>0.009?`${money(t)} (Station ${money(a)} + I Market ${money(b)})`:a>0.009?`${money(a)} (Station account)`:`${money(b)} (I Market account)`;
  const ar=a>0.009&&b>0.009?`${money(t)} (المحطة ${money(a)} + الماركت ${money(b)})`:a>0.009?`${money(a)} (حساب المحطة)`:`${money(b)} (حساب الماركت)`;
- return S.settings.remind.split('\n').map(l=>{const isA=/[؀-ۿ]/.test(l.replace(/\{[a-z]+\}/g,''))&&!/[A-Za-z]{3}/.test(l.replace(/\{[a-z]+\}/g,''));return l.replace(/{name}/g,c.name||'').replace(/{date}/g,d).replace(/{due}/g,isA?ar:en)}).join('\n')}
-function remPanel(){const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);const T=c=>dueOf(c,'station')+dueOf(c,'market');
+ let msg=S.settings.remind.split('\n').map(l=>{const isA=/[؀-ۿ]/.test(l.replace(/\{[a-z]+\}/g,''))&&!/[A-Za-z]{3}/.test(l.replace(/\{[a-z]+\}/g,''));return l.replace(/{name}/g,c.name||'').replace(/{date}/g,d).replace(/{due}/g,isA?ar:en)}).join('\n');
+ if(U.rsoa){const f=U.rsf||remAsAt().slice(0,8)+'01';['station','market'].forEach(ac=>{if((c.ledger||[]).some(e=>(e.acct||'station')===ac&&e.t<=ts))msg+='\n\n'+stmtText(c,f,remAsAt(),ac)})}
+ return msg}
+function remPanel(){const ms=new Date();ms.setDate(1);ms.setHours(0,0,0,0);const ts=remTs(),T=c=>dueAt(c,'station',ts)+dueAt(c,'market',ts);
  const owing=Object.values(S.customers).filter(c=>T(c)>0.009).sort((a,b)=>T(b)-T(a));U.rskip=U.rskip||{};
  const sel=owing.filter(c=>!U.rskip[c.phone]),isSent=c=>(c.rem_all||0)>=+ms,left=sel.filter(c=>!isSent(c)),nx=left[0];
  const pv=(U.rprev&&S.customers[U.rprev])||nx||sel[0]||owing[0];const tot=sel.reduce((a,c)=>a+T(c),0);
  return `<div class="card" style="border:2px solid var(--acc)"><h3>📩 Payment reminders – Station + I Market</h3>
- <p class="sm mut" style="margin:4px 0 8px">Untick anyone you don't want to remind. Then press the green button: WhatsApp opens with the message for the next client – press Send there and come back, then press it again for the next one.</p>
+ <div class="row" style="align-items:flex-end;margin:6px 0 4px"><div><label style="margin-top:0">Balance as at</label><input type="date" data-c="ras" value="${remAsAt()}" max="${dk(new Date())}"></div><label class="chk" style="margin:0 0 10px"><input type="checkbox" data-c="rsoa" ${U.rsoa?'checked':''}> Add the statement (SOA)</label>${U.rsoa?`<div><label style="margin-top:0">Statement from</label><input type="date" data-c="rsf" value="${U.rsf||remAsAt().slice(0,8)+'01'}"></div>`:''}</div>
+ <p class="sm mut" style="margin:4px 0 8px">Amounts below are the balances on <b>${new Date(ts).toLocaleDateString('en-GB')}</b>${remAsAt()!==dk(new Date())?' (payments after that date are not counted)':''}. Untick anyone you don't want to remind. Then press the green button: WhatsApp opens with the message for the next client – press Send there and come back, then press it again for the next one.</p>
  <div class="row" style="margin-bottom:8px"><span class="badge">${sel.length} of ${owing.length} selected · ${money(tot)}</span><span class="badge ${left.length?'a':'ok'}">${sel.length-left.length} sent this month · ${left.length} left</span><span class="sp"></span><button class="btn o sm" data-a="rall" data-v="1">Select all</button><button class="btn o sm" data-a="rall" data-v="0">Unselect all</button></div>
  ${nx?`<a class="btn wa full" style="margin-bottom:10px;white-space:normal;height:auto;min-height:52px;line-height:1.25" data-mark="${nx.phone}|all" href="${wa(nx.phone,remAll(nx))}" target="_blank" rel="noopener">${IC.wa} Send to next: ${esc(nx.name)} – ${money(T(nx))} (${left.length} left)</a>`:owing.length?`<p class="ok sm"><b>✓ All selected clients were reminded this month.</b></p>`:''}
  <div class="scroll"><table><thead><tr><th></th><th>Client</th><th class="num">Station</th><th class="num">I Market</th><th class="num">Total</th><th>This month</th><th></th></tr></thead><tbody>
- ${owing.map(c=>{const on=!U.rskip[c.phone],sn=isSent(c);return `<tr style="${on?'':'opacity:.45'}"><td><input type="checkbox" data-c="rsel" data-v="${c.phone}" ${on?'checked':''} style="width:22px;height:22px"></td><td><b data-a="rprev" data-v="${c.phone}" style="cursor:pointer">${esc(c.name||'—')}</b>${c.group?' <span class="badge p">Group</span>':''}<div class="xs mut">${esc(showPhone(c.phone))}</div></td><td class="num">${dueOf(c,'station')>0.009?money(dueOf(c,'station')):'—'}</td><td class="num">${dueOf(c,'market')>0.009?money(dueOf(c,'market')):'—'}</td><td class="num"><b>${money(T(c))}</b></td><td>${sn?`<span class="xs ok">✓ Sent ${fdt(c.rem_all)}</span>`:'<span class="xs mut">Not yet</span>'}</td><td>${on?`<a class="btn ${sn?'o':'a'} sm" data-mark="${c.phone}|all" href="${wa(c.phone,remAll(c))}" target="_blank" rel="noopener">${IC.wa} ${sn?'Again':'Send'}</a>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mut">Nobody owes anything.</td></tr>'}
+ ${owing.map(c=>{const on=!U.rskip[c.phone],sn=isSent(c);return `<tr style="${on?'':'opacity:.45'}"><td><input type="checkbox" data-c="rsel" data-v="${c.phone}" ${on?'checked':''} style="width:22px;height:22px"></td><td><b data-a="rprev" data-v="${c.phone}" style="cursor:pointer">${esc(c.name||'—')}</b>${c.group?' <span class="badge p">Group</span>':''}<div class="xs mut">${esc(showPhone(c.phone))}</div></td><td class="num">${dueAt(c,'station',ts)>0.009?money(dueAt(c,'station',ts)):'—'}</td><td class="num">${dueAt(c,'market',ts)>0.009?money(dueAt(c,'market',ts)):'—'}</td><td class="num"><b>${money(T(c))}</b></td><td>${sn?`<span class="xs ok">✓ Sent ${fdt(c.rem_all)}</span>`:'<span class="xs mut">Not yet</span>'}</td><td>${on?`<a class="btn ${sn?'o':'a'} sm" data-mark="${c.phone}|all" href="${wa(c.phone,remAll(c))}" target="_blank" rel="noopener">${IC.wa} ${sn?'Again':'Send'}</a>`:''}</td></tr>`}).join('')||'<tr><td colspan="7" class="mut">Nobody owes anything.</td></tr>'}
  </tbody></table></div>
  ${pv?`<p class="xs mut" style="margin:10px 0 4px">Message preview – ${esc(pv.name)} (tap a name to see theirs):</p><div style="background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px">${remAll(pv).split('\n').map(l=>`<div dir="auto" style="min-height:1em">${esc(l)}</div>`).join('')}</div>`:''}
  <p class="xs mut">Change the text in Settings → Monthly reminder message.</p></div>`}
@@ -939,7 +944,7 @@ const A={
  todebt:v=>{U.ot='debts';U.dq=S.customers[v].name||v;U.sp=v;render();scrollTo(0,0)},
  sback:()=>{if(U.q.trim()||U.dept){U.q='';U.dept=null;render();scrollTo(0,0)}else go('home')},
  vuse:v=>{const[p,code]=v.split('|');const c=S.customers[p],x=c&&c.vouchers.find(y=>y.code===code);if(!x)return;if(x.used)return toast('Already used on '+fmtD(x.usedAt||x.t));if(!confirm(`Use voucher "${x.en}" (${x.code}) for ${c.name} now?\nIt cannot be used again.`))return;x.used=true;x.usedAt=Date.now();x.usedBy=S.me||'';save();render();toast('Voucher used ✓')},
- rall:v=>{const T=c=>dueOf(c,'station')+dueOf(c,'market');U.rskip={};if(v==='0')Object.values(S.customers).filter(c=>T(c)>0.009).forEach(c=>U.rskip[c.phone]=1);render()},rprev:v=>{U.rprev=v;render()},
+ rall:v=>{const ts=remTs(),T=c=>dueAt(c,'station',ts)+dueAt(c,'market',ts);U.rskip={};if(v==='0')Object.values(S.customers).filter(c=>T(c)>0.009).forEach(c=>U.rskip[c.phone]=1);render()},rprev:v=>{U.rprev=v;render()},
  padj:v=>{const[p,w]=v.split('|'),c=S.customers[p];if(!c)return;const r=prompt(`${c.name} has ${c.pts[w]} ${w==='market'?'I Market':'Station'} points.\nType points to ADD (e.g. 50) or REMOVE (e.g. -50):`);if(r==null)return;const n=Math.round(num(r));if(!n)return;c.pts[w]=Math.max(0,c.pts[w]+n);(c.ptsLog=c.ptsLog||[]).push({t:Date.now(),w,n,by:S.me||''});save();render();toast(`${n>0?'+':''}${n} points · now ${c.pts[w]}`)},
  vtadd:v=>{const s=S.settings.services[+v];s.types=vtypes(s).concat([{en:'Bus',ar:'باص',min:40}]);save();render()},
  vtdel:v=>{const[i,j]=v.split('|').map(Number),s=S.settings.services[i];const t=vtypes(s).slice();if(t.length<=1)return toast('Keep at least one type');t.splice(j,1);s.types=t;save();render()},
@@ -972,6 +977,7 @@ document.addEventListener('change',async e=>{const t=e.target,c=t.dataset.c;if(!
  else if(c==='fprice'){const x=svcOf(v);if(x){x.lprice=Math.max(0,num(val));st.pricesAt=Date.now();save();render();toast('Price saved – all staff phones now use it')}}
  else if(c==='grp'){const x=S.customers[v];x.group=val;save();render()}else if(c==='grpn'){S.customers[v].groupNotify=val;save();render()}
  else if(c==='td'){U.td=val||dk(Date.now());render()}else if(c==='tf'){U.tf=val;render()}
+ else if(c==='ras'){U.ras=val||null;U.rprev=null;render()}else if(c==='rsf'){U.rsf=val||null;render()}else if(c==='rsoa'){U.rsoa=!!t.checked;render()}
  else if(c==='rsel'){U.rskip=U.rskip||{};if(t.checked)delete U.rskip[v];else U.rskip[v]=1;U.rprev=null;render()}
  else if(c==='xf'){U.xf=val;render()}else if(c==='xt'){U.xt=val;render()}else if(c==='xd'){U.xd=!!val;render()}else if(c==='xp'){U.xp=!!val;render()}else if(c==='xall'){U.xd=true;U.xp=true;if(!val){U.xp=false}render()}
  else if(c==='sfrom'){U.sf=val;render()}else if(c==='sto'){U.stt=val;render()}
