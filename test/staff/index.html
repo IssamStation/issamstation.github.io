@@ -95,8 +95,8 @@ a{color:inherit}
 .dcard b{font-size:16px;line-height:1.25}.dcard span{font-size:13px;color:var(--mut)}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--sh)}
-.pc .im{aspect-ratio:1;border-radius:10px;background:var(--soft);color:var(--softink);display:grid;place-items:center;overflow:hidden}
-.pc .im img{width:100%;height:100%;object-fit:contain;background:#fff;padding:5px;box-sizing:border-box}.pc .im .svg{width:34px;height:34px;opacity:.75}
+.pc .im{position:relative;aspect-ratio:1;border-radius:10px;background:var(--soft);color:var(--softink);display:grid;place-items:center;overflow:hidden}
+.pc .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:5px;box-sizing:border-box}.pc .im .svg{width:34px;height:34px;opacity:.75}
 .pc .nm{font-size:14px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
 .pc .rw{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto}
 .price{font-weight:700;font-size:17px;white-space:nowrap}
@@ -386,7 +386,7 @@ const delPhoto=id=>{try{pdb.transaction('p','readwrite').objectStore('p').delete
 const jpg=(c,max)=>new Promise(async r=>{let b=null;for(const q of [.82,.74,.66,.56]){b=await new Promise(k=>c.toBlob(k,'image/jpeg',q));if(b.size<=(max||36000))break}r(b)});
 async function shrink(file){const bm=await createImageBitmap(file);const k=Math.min(1,520/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);return jpg(c)}
 let PHS=new Set();try{PHS=new Set(JSON.parse(document.getElementById('phdata').textContent))}catch(e){}
-let PACK={};let HD=new Set();const HDV=1;
+let PACK={};let HD=new Set();const BADP=new Set();const HDV=1;
 const NB=256,ONP={},BK={};
 const bkOf=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return 'b'+(h%NB)};
 function needBk(id){const b=bkOf(id);if(BK[b]||!db)return;BK[b]=1;db.doc('photos/'+b).get().then(d=>{const x=d.exists?d.data():{};let n=0;for(const k in x)if(x[k]){ONP[k]=x[k];n++}if(n)photoRefresh()}).catch(()=>{delete BK[b]})}
@@ -1175,8 +1175,8 @@ function fixC(c){c.pts=c.pts||{market:0,station:0};c.vouchers=c.vouchers||[];c.l
 (async()=>{await idb();await loadPhotos();
  S=DEF();S.products=PRODUCTS();try{const l=JSON.parse(localStorage.getItem(LOC)||'{}');S.cart=l.cart||{};S.lang=l.lang||'ar'}catch(e){}
  migrate();render();
- try{fetch('/ph/hd/list.json?t='+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():[]).then(j=>{if(Array.isArray(j)){HD=new Set(j);softRender()}}).catch(()=>{})}catch(e){}
- try{fetch('/ph/pack.json').then(r=>r.ok?r.json():{}).then(j=>{if(j&&typeof j==='object'){PACK=j;softRender()}}).catch(()=>{})}catch(e){}
+ try{fetch('/ph/hd/list.json?t='+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():{}).then(j=>{if(j&&j.hd){HD=new Set(j.hd);(j.bad||[]).forEach(x=>{BADP.add(x);PHS.delete(x);delete PACK[x]});softRender()}}).catch(()=>{})}catch(e){}
+ try{fetch('/ph/pack.json').then(r=>r.ok?r.json():{}).then(j=>{if(j&&typeof j==='object'){PACK=j;BADP.forEach(x=>delete PACK[x]);softRender()}}).catch(()=>{})}catch(e){}
  if(typeof firebase==='undefined'){toast(tx('No internet connection','لا يوجد اتصال بالإنترنت'));return}
  firebase.initializeApp(FB_CFG);auth=firebase.auth();db=firebase.firestore();
  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
