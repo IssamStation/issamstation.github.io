@@ -190,7 +190,9 @@ const money=n=>'$'+(Math.round((+n||0)*100)/100).toFixed(2);
 const lbp=n=>Math.round(+n||0).toLocaleString('en-US')+' LBP';
 const normPhone=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p&&(p.length<=8||(p.length===9&&p[0]==='0')))p='961'+p.replace(/^0/,'');return p};
 const showPhone=p=>String(p).replace(/^961/,'+961 ');
-const wa=(n,t)=>{if(TEST&&S&&S.me&&String(n).replace(/\D/g,'')!==S.me){t='🧪 TEST – this message would go to +'+String(n).replace(/\D/g,'')+'\n\n'+t;n=S.me}return 'https://wa.me/'+String(n).replace(/\D/g,'')+'?text='+encodeURIComponent(t)};
+const MOBWA=/android|iphone|ipad|ipod/i.test(navigator.userAgent||'');
+const wa=(n,t)=>{if(TEST&&S&&S.me&&String(n).replace(/\D/g,'')!==S.me){t='🧪 TEST – this message would go to +'+String(n).replace(/\D/g,'')+'\n\n'+t;n=S.me}const d=String(n).replace(/\D/g,'');return MOBWA?'whatsapp://send?'+(d?'phone='+d+'&':'')+'text='+encodeURIComponent(t):'https://wa.me/'+d+'?text='+encodeURIComponent(t)};
+const openWA=u=>{if(u.startsWith('whatsapp:'))location.href=u;else{const w=window.open(u,'_blank');if(!w)location.href=u}};
 const fmtD=t=>new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const dk=d=>{d=new Date(d);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dLabel=(k,ar)=>new Date(k+'T12:00').toLocaleDateString(ar?'ar-LB':'en-GB',{weekday:'short',day:'numeric',month:'short'});
@@ -267,7 +269,7 @@ function save(){saveLocal();if(!db||!S.me||!auth||!auth.currentUser)return;
  S.orders.forEach(o=>{if(staff||o.phone===S.me){if(!staff&&o.status==='new'&&!synced['orders/'+o.id])ntfyPush(o);w('orders/'+o.id,o);if(o.appt&&(staff||o.status==='new'))w('busy/'+o.id,{svc:o.svc,d:o.appt.d,t:o.appt.t,dur:o.appt.dur||0,st:o.status})}})}
 let deferred=false;
 const DEMO_JSON="{\"custs\": [{\"phone\": \"96170222333\", \"name\": \"Rana Khoury\", \"pts\": {\"market\": 5, \"station\": 250}, \"due\": 1000, \"dueS\": 700, \"dueM\": 300, \"vouchers\": [{\"code\": \"VY3ZWH\", \"vid\": \"v6\", \"en\": \"10% off oil change\", \"ar\": \"\u062e\u0635\u0645 10% \u0639\u0644\u0649 \u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u0632\u064a\u062a\", \"type\": \"percent\", \"value\": 10, \"used\": false, \"t\": 1797409436705}], \"ledger\": [], \"since\": 1797409436055, \"uid\": \"\", \"lastPayS\": null, \"lastPayM\": null, \"lastPay\": null, \"ptsLog\": [{\"t\": 1797409436527, \"w\": \"station\", \"n\": 400, \"by\": \"96170681780\"}], \"group\": false}, {\"phone\": \"96171333444\", \"name\": \"Sami Nasr\", \"pts\": {\"market\": 0, \"station\": 0}, \"due\": 120, \"dueS\": 120, \"dueM\": 0, \"vouchers\": [], \"ledger\": [], \"since\": 1797409436262, \"uid\": \"\", \"lastPayS\": null, \"lastPayM\": null, \"lastPay\": null, \"group\": false}, {\"phone\": \"96176555666\", \"name\": \"Joe Saad\", \"pts\": {\"market\": 0, \"station\": 0}, \"due\": 45, \"lastPay\": null, \"vouchers\": [], \"since\": 1797409439435, \"group\": false, \"ledger\": [], \"dueS\": 45, \"dueM\": 0, \"lastPayS\": null, \"lastPayM\": null, \"uid\": \"\"}, {\"phone\": \"96170888999\", \"name\": \"Sky Transport\", \"pts\": {\"market\": 0, \"station\": 0}, \"due\": 380, \"lastPay\": null, \"vouchers\": [], \"since\": 1797409439694, \"group\": false, \"ledger\": [], \"dueS\": 380, \"dueM\": 0, \"lastPayS\": null, \"lastPayM\": null, \"uid\": \"\"}], \"market\": [{\"id\": \"pcdow4d\", \"no\": 7409437, \"t\": 1797409437642, \"kind\": \"market\", \"phone\": \"96170222333\", \"name\": \"Rana Khoury\", \"items\": [{\"id\": \"p746\", \"name\": \"Detol Antiseptic 750ml\", \"price\": 6.43, \"q\": 1}], \"sub\": 6.43, \"disc\": 0, \"fee\": 0, \"feeLBP\": 0, \"total\": 6.43, \"pay\": \"Cash\", \"mode\": \"pickup\", \"place\": \"\", \"loc\": null, \"mapLink\": \"\", \"feeTBC\": false, \"address\": \"\", \"note\": \"\", \"status\": \"done\", \"doneAt\": 1797409438691, \"by\": \"96170681780\", \"ptsEarned\": 5, \"pointsAwarded\": true}, {\"id\": \"dyknnm8\", \"no\": 7409438, \"t\": 1797409438225, \"kind\": \"market\", \"phone\": \"96170222333\", \"name\": \"Rana Khoury\", \"items\": [{\"id\": \"p168\", \"name\": \"Al Hadeel Rice - 4.5kg\", \"price\": 10.64, \"q\": 1}], \"sub\": 10.64, \"disc\": 0, \"fee\": 0, \"feeLBP\": 0, \"total\": 10.64, \"pay\": \"Cash\", \"mode\": \"pickup\", \"place\": \"\", \"loc\": null, \"mapLink\": \"\", \"feeTBC\": false, \"address\": \"\", \"note\": \"\", \"status\": \"new\"}], \"book\": {\"id\": \"cbw7za5\", \"no\": 7409436, \"t\": 1797409436850, \"kind\": \"station\", \"svc\": \"carwash\", \"phone\": \"96171333444\", \"name\": \"Sami Nasr\", \"items\": [], \"sub\": 0, \"disc\": 0, \"fee\": 0, \"total\": 0, \"pay\": \"Cash\", \"mode\": \"pickup\", \"address\": \"\", \"note\": \"\", \"status\": \"new\", \"appt\": {\"d\": \"2026-12-17\", \"t\": \"08:00\", \"dur\": 30, \"type\": \"Car\", \"typeAr\": \"\u0633\u064a\u0627\u0631\u0629\"}, \"car\": \"\"}}";
-const APPV='25 Dec, 21:30';
+const APPV='25 Dec, 21:36';
 async function checkUpdate(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j.v||j.v===APPV)return;
  const k='issam-upd-'+j.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
  if(!U.dirty){location.reload()}else{toast(tx('New version ready – it opens next time','نسخة جديدة جاهزة – تفتح في المرة القادمة'))}}catch(e){}}
@@ -1015,7 +1017,7 @@ const A={
  fsavewa:()=>{const b0=U.fcash,f0=U.flast&&U.flast.id;A.fsave();let url='';
   if(U.fcash&&U.fcash!==b0){const o=S.orders.find(x=>x.id===U.fcash);if(o)url=wa(o.phone,receipt(o))}
   else if(U.flast&&U.flast.id!==f0){const c=S.customers[U.flast.phone],e=c&&c.ledger.find(x=>x.id===U.flast.id);if(c&&e&&!c.group)url=wa(c.phone,ledMsg(c,e))}
-  if(url){const w=window.open(url,'_blank');if(!w)location.href=url}},
+  if(url)openWA(url)},
  rcclose:()=>{U.rc=null;render()},
  install:async()=>{if(!INSTP)return;INSTP.prompt();try{await INSTP.userChoice}catch(e){}INSTP=null;instBar()},
  insthide:()=>{try{localStorage.setItem('issam-inst-hide','1')}catch(e){}instBar()},
@@ -1053,7 +1055,8 @@ function cled(p,type){const A=U.dacct||'station',a=num($('#a-'+p).value),cc=$('#
 function pts_(p,w){const a=Math.round(num($('#a-'+p).value));if(!a)return toast('Write points in the amount box (use - to remove)');S.customers[p].pts[w]=Math.max(0,S.customers[p].pts[w]+a);save();render()}
 const refocus=id=>{const x=$('#'+id);if(x){x.focus();try{x.setSelectionRange(x.value.length,x.value.length)}catch(e){}}};
 
-document.addEventListener('click',e=>{const mk=e.target.closest('[data-mark]');if(mk){const[ph,ac]=mk.dataset.mark.split('|');const c=S.customers[ph];if(c){c['rem_'+(ac||'station')]=Date.now();U.remOpen=true;U.rprev=null;save();setTimeout(render,600)}return}
+document.addEventListener('click',e=>{const wl=e.target.closest('a[href^="whatsapp:"]');const mk=e.target.closest('[data-mark]');if(mk){const[ph,ac]=mk.dataset.mark.split('|');const c=S.customers[ph];if(c){c['rem_'+(ac||'station')]=Date.now();U.remOpen=true;U.rprev=null;save();setTimeout(render,600)}}
+ if(wl){e.preventDefault();location.href=wl.href;return}if(mk)return;
  const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const f=A[t.dataset.a];if(f){e.preventDefault();f(t.dataset.v,t)}});
 document.addEventListener('input',e=>{const t=e.target;U.dirty=true;clearTimeout(U.tq);
  if(t.id==='fa'&&$('#flit')){$('#flit').textContent=litFromAmt(num(t.value))||'—'}
